@@ -724,7 +724,7 @@ html, body {
 <!-- WELCOME -->
 <div id="welcome">
   <h1>AR Studio</h1>
-  <p>Audio-wandelroutes met locatiegebonden verhalen. GPS is nodig voor de speel-modus.</p>
+  <p>Audio-wandelroutes met locatiegebonden verhalen. De app vraagt toegang tot je <strong>locatie</strong> en <strong>microfoon</strong>.</p>
   <button class="btn" id="welcome-start" onclick="startApp()">Start</button>
 </div>
 
@@ -1139,9 +1139,20 @@ function initGPS() {
   document.getElementById('status-bar').onclick = retryGPS;
 }
 
-function startApp() {
+async function startApp() {
   document.getElementById('welcome').classList.add('hidden');
+  // GPS eerst — synchrone aanroep, user-gesture context blijft intact
   startGPSWatch();
+  // Microfoon direct daarna in dezelfde user-gesture — iOS Safari vereist dit
+  // voor de permissiedialoog. Stream meteen sluiten; echte opname start later.
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop());
+    } catch (_) {
+      // Stil falen — foutmelding volgt pas als de gebruiker daadwerkelijk opneemt
+    }
+  }
 }
 
 function retryGPS() {
