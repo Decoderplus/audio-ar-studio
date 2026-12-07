@@ -93,7 +93,7 @@ details p,details li{color:var(--mut);font-size:15px}
 </style>
 </head>
 <body>
-<header><h1>Beatbox <b>→</b> drums</h1><span class="note" id="ver">v1</span></header>
+<header><h1>Beatbox <b>→</b> drums</h1><span class="note" id="ver">v2</span></header>
 
 <section class="panel" aria-label="Opnemen en afspelen">
   <div class="transport">
@@ -140,7 +140,7 @@ details p,details li{color:var(--mut);font-size:15px}
   <h2>Timing en microfoon</h2>
   <div class="range"><label for="lat">Vertraging telefoon</label><output id="latV"></output><input type="range" id="lat" min="-50" max="300" step="1"></div>
   <div class="row" style="margin-top:-4px"><button id="cal">Meet vertraging automatisch</button></div>
-  <p class="note">Zonder koptelefoon, volume hoog, even stil zijn. De telefoon speelt 8 tikken en meet hoe laat hij ze zelf hoort. Dit bepaalt waar je slagen op het grid vallen. De groove onderling hangt er niet van af.</p>
+  <p class="note">Neem je op met de klik via de speaker, dan meet de app dit bij elke opname zelf tijdens het aftellen. Alleen met oortjes is deze knop nodig: doe de meting dan één keer zonder oortjes. De vertraging bepaalt waar je slagen op het grid vallen. De groove onderling hangt er niet van af.</p>
   <div class="lbl" style="margin-top:12px">Klik tijdens opname</div>
   <div class="seg" id="clickSeg" style="margin-top:4px"></div>
   <div class="range"><label for="cvol">Klikvolume</label><output id="cvolV"></output><input type="range" id="cvol" min="0" max="100" step="5"></div>
@@ -149,8 +149,8 @@ details p,details li{color:var(--mut);font-size:15px}
   <details><summary>Tips voor het beste resultaat</summary>
     <ul>
       <li>Houd de onderkant van de iPhone (daar zit de microfoon) 5 tot 15 cm van je mond.</li>
-      <li>Met bedrade oortjes hoor je de klik zonder dat de microfoon hem oppikt. Bluetooth-oortjes geven veel vertraging en een slechtere microfoon.</li>
-      <li>Speel je via de speaker: de app leert de klik tijdens het aftellen kennen en filtert hem eruit. Zet het klikvolume dan niet hoger dan nodig.</li>
+      <li>Bluetooth-oortjes liever niet: veel vertraging en een slechtere microfoon.</li>
+      <li>Klik via de speaker is prima: de app neemt de klik tijdens het aftellen op en poetst hem daarna uit je opname. Wel stil zijn tijdens het aftellen.</li>
       <li>Eén geluid tegelijk. Kick en hihat precies tegelijk wordt één slag.</li>
       <li>Geen geluid bij afspelen? Kijk of de stil-schakelaar uit staat en zet het volume hoger.</li>
       <li>Je loop en je geleerde geluiden blijven op deze telefoon bewaard.</li>
@@ -170,8 +170,8 @@ const DEF={bpm:90,bars:2,grid:'16',strength:0,vel:true,vol:85,playClick:false,cl
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KEY='beatbox-drums-v1';
 let S=clone(DEF),T=[[],[],[],[]],P={L:8,ev:[]},undoS=[],sel=null;
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d){S=Object.assign(clone(DEF),d.S||{});if(d.T)T=d.T;if(d.P)P=d.P}}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({S,T,P:{L:P.L,ev:P.ev.map(e=>({b:+e.b.toFixed(5),c:e.c,v:+e.v.toFixed(3)}))}}))}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d){S=Object.assign(clone(DEF),d.S||{});if(d.T&&d.FV===2)T=d.T;if(d.P)P=d.P}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({S,T,FV:2,P:{L:P.L,ev:P.ev.map(e=>({b:+e.b.toFixed(5),c:e.c,v:+e.v.toFixed(3)}))}}))}catch(e){}}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 let stTimer=null;
@@ -189,13 +189,18 @@ const hannC={};function hann(n){return hannC[n]||(hannC[n]=Float32Array.from({le
 // Onsets: spectral flux (log-gecomprimeerd) + energiepoort + verfijning op sample-niveau
 function detect(x,sr,sens01){
  const N=512,H=128,K=N/2,w=hann(N),nF=Math.max(0,Math.floor((x.length-N)/H));
- const odf=new Float32Array(nF),en=new Float32Array(nF),re=new Float32Array(N),im=new Float32Array(N);
+ const odf=new Float32Array(nF),en=new Float32Array(nF),re=new Float32Array(N),im=new Float32Array(N),hf=new Float32Array(nF),he=new Float32Array(nF),kh=Math.round(2500*N/sr);
  let prev=new Float32Array(K),cur=new Float32Array(K);
  for(let f=0;f<nF;f++){const o=f*H;let e=0;for(let i=0;i<N;i++){const v=x[o+i];e+=v*v;re[i]=v*w[i];im[i]=0}fft(re,im);let fl=0;
-  for(let k=1;k<K;k++){const m=Math.log1p(100*Math.sqrt(re[k]*re[k]+im[k]*im[k]));cur[k]=m;const d=m-prev[k];if(d>0)fl+=d}
-  odf[f]=f?fl:0;en[f]=Math.sqrt(e/N);const t=prev;prev=cur;cur=t}
+  let h=0,hp=0;for(let k=1;k<K;k++){const p2=re[k]*re[k]+im[k]*im[k],m=Math.log1p(100*Math.sqrt(p2));cur[k]=m;const d=m-prev[k];if(d>0){fl+=d;if(k>=kh)h+=d}if(k>=kh)hp+=p2}
+  odf[f]=f?fl:0;hf[f]=f?h:0;he[f]=hp;en[f]=Math.sqrt(e/N);const t=prev;prev=cur;cur=t}
  if(!nF)return[];
  let mx=0;for(let f=0;f<nF;f++)if(odf[f]>mx)mx=odf[f];
+ // apart signaal voor alleen het hoog (> 2,5 kHz): een zachte "t" verdrinkt niet onder een lage "boem"
+ let hm=0;for(const v of hf)if(v>hm)hm=v;const hiN=new Float32Array(nF);for(let f=0;f<nF;f++)hiN[f]=hm>0?hf[f]/hm*.9:0;
+ // en: plotselinge volumestijging (vangt bv. een kick vlak na een kick)
+ for(let f=0;f<nF;f++){const fl=Math.max(mx>0?odf[f]/mx:0,hiN[f]);let mn=1e9;for(let j=Math.max(0,f-3);j<f;j++)if(en[j]<mn)mn=en[j];const rs=f>2?Math.max(0,Math.log((en[f]+1e-4)/(mn+1e-4)))/2.3:0;odf[f]=Math.max(fl,rs)}
+ mx=1;
  const so=Array.from(en).sort((a,b)=>a-b),noise=Math.max(so[Math.floor(nF*.1)],1e-5);
  const s=sens01,delta=lerp(.14,.035,s)*mx,gate=Math.max(noise*Math.pow(10,lerp(22,9,s)/20),lerp(.03,.004,s)),rise=lerp(2.4,1.35,s);
  const fm=sr/H/1000,r=ms=>Math.max(1,Math.round(ms*fm));
@@ -206,37 +211,67 @@ function detect(x,sr,sens01){
   let m=0,c=0;for(let j=Math.max(0,f-preAvg);j<=Math.min(nF-1,f+postAvg);j++){m+=odf[j];c++}if(v<m/c+delta)continue;
   if(f-last<wait)continue;
   let ea=0;for(let j=f;j<=Math.min(nF-1,f+aft);j++)if(en[j]>ea)ea=en[j];if(ea<gate)continue;
-  let eb=1e9;for(let j=Math.max(0,f-bef0);j<=Math.max(0,f-bef1);j++)if(en[j]<eb)eb=en[j];if(ea<rise*eb)continue;
+  let eb=1e9;for(let j=Math.max(0,f-bef0);j<=Math.max(0,f-bef1);j++)if(en[j]<eb)eb=en[j];if(ea<rise*eb){if(hiN[f]<.25)continue;let ha=0,hb=1e9;for(let j=f;j<=Math.min(nF-1,f+aft);j++)if(he[j]>ha)ha=he[j];for(let j=Math.max(0,f-bef0);j<=Math.max(0,f-bef1);j++)if(he[j]<hb)hb=he[j];if(ha<rise*rise*hb)continue}
   out.push(f);last=f}
- // verfijn tijdstip: eerste sample dat 20% van de stijging haalt
- const res=[];let prevI=-1e9;
- for(const f of out){const c=f*H+N,s0=Math.max(0,c-Math.round(.03*sr)),s1=Math.min(x.length,c+Math.round(.012*sr)),wl=Math.max(4,Math.round(.0015*sr)),n=s1-s0;
-  if(n<8)continue;const env=new Float32Array(n);let em=0,im2=0;
-  for(let i=0;i<n;i++){let m=0;for(let j=Math.max(0,i-wl);j<=i;j++){const a=Math.abs(x[s0+j]);if(a>m)m=a}env[i]=m;if(m>em){em=m;im2=i}}
-  let base=1e9;for(let i=0;i<=im2;i++)if(env[i]<base)base=env[i];const thr=base+.2*(em-base);let j=im2;while(j>0&&env[j-1]>=thr)j--;
+ // verfijn tijdstip in twee stappen: (1) 20% van de stijging, (2) terugkijken naar een zachtere voorslag (de "p" van "pf")
+ const res=[];let prevI=-1e9;const wl=Math.round(.014*sr),back=Math.round(.055*sr),pk0=Math.round(.03*sr),lb=Math.round(.025*sr);
+ for(const f of out){const c=f*H+N,s0=Math.max(0,c-back),s1=Math.min(x.length,c+Math.round(.012*sr)),n=s1-s0;
+  if(n<8)continue;const env=new Float32Array(n);
+  {const dq=new Int32Array(n);let h=0,t=0;for(let i=0;i<n;i++){const a=Math.abs(x[s0+i]);while(t>h&&Math.abs(x[s0+dq[t-1]])<=a)t--;dq[t++]=i;if(dq[h]<i-wl)h++;env[i]=Math.abs(x[s0+dq[h]])}}
+  const pkS=Math.max(0,c-pk0-s0);let em=0,im2=pkS;for(let i=pkS;i<n;i++)if(env[i]>em){em=env[i];im2=i}
+  let base=1e9;for(let i=pkS;i<=im2;i++)if(env[i]<base)base=env[i];const thr=base+.2*(em-base);let j=im2;while(j>0&&env[j-1]>=thr)j--;
+  const w0=Math.max(0,j-lb);let m=w0;for(let i=w0;i<=j;i++)if(env[i]<env[m])m=i;
+  const thr2=Math.max(env[m]+.06*(em-env[m]),3*env[m]);if(thr2<thr)for(let k=m;k<j;k++)if(env[k]>=thr2){j=k;break}
   let idx=s0+j;if(idx<prevI+Math.round(.03*sr))continue;
   const l1=Math.min(x.length,idx+Math.round(.03*sr));let e=0;for(let i=idx;i<l1;i++)e+=x[i]*x[i];
   res.push({i:idx,lvl:Math.sqrt(e/Math.max(1,l1-idx))});prevI=idx}
  return res}
 
-const NB=20;
-function bandsOf(seg,sr){const n=2048,re=new Float32Array(n),im=new Float32Array(n),L=Math.min(seg.length,n),w=hann(L);for(let i=0;i<L;i++)re[i]=seg[i]*w[i];fft(re,im);
- const P=new Float32Array(n/2);for(let k=0;k<n/2;k++)P[k]=re[k]*re[k]+im[k]*im[k];
- const lo=60,hi=Math.min(15000,sr*.45),out=new Array(NB);let num=0,den=0;
- for(let k=1;k<n/2;k++){const fq=k*sr/n;num+=fq*P[k];den+=P[k]}
- for(let b=0;b<NB;b++){const f0=lo*Math.pow(hi/lo,b/NB),f1=lo*Math.pow(hi/lo,(b+1)/NB);let k0=Math.floor(f0*n/sr),k1=Math.max(k0+1,Math.floor(f1*n/sr));let e=0;for(let k=k0;k<k1&&k<n/2;k++)e+=P[k];out[b]=10*Math.log10(e+1e-10)}
- return {L:out,cen:den>0?num/den:0}}
+const NB=20,FV=2;
+function bandP(seg,sr){const n=2048,re=new Float32Array(n),im=new Float32Array(n),L=Math.min(seg.length,n),w=hann(L);for(let i=0;i<L;i++)re[i]=seg[i]*w[i];fft(re,im);
+ const lo=60,hi=Math.min(15000,sr*.45),out=new Float64Array(NB),fc=new Float64Array(NB);
+ for(let b=0;b<NB;b++){const f0=lo*Math.pow(hi/lo,b/NB),f1=lo*Math.pow(hi/lo,(b+1)/NB);fc[b]=Math.sqrt(f0*f1);let k0=Math.floor(f0*n/sr),k1=Math.max(k0+1,Math.floor(f1*n/sr));let e=0;for(let k=k0;k<k1&&k<n/2;k++)e+=re[k]*re[k]+im[k]*im[k];out[b]=e/L}
+ return{p:out,fc}}
 function dct(v,from,to){const n=v.length,m=v.reduce((a,b)=>a+b,0)/n,o=[];for(let k=from;k<=to;k++){let s=0;for(let i=0;i<n;i++)s+=(v[i]-m)*Math.cos(Math.PI*k*(i+.5)/n);o.push(s/n)}return{o,m}}
+// Kenmerken van alleen het NIEUWE geluid: wat er vlak ervoor al klonk (staart vorige slag) wordt eraf getrokken
 function feat(x,sr,i,next){
- const nA=Math.round(1024*sr/48000),endB=Math.min(x.length,next,i+3*nA);
- const A=x.subarray(i,Math.min(x.length,i+nA));const bA=bandsOf(A,sr);
- const B=endB-(i+nA)>=nA/4?x.subarray(i+nA,endB):A;const bB=bandsOf(B,sr);
- const dA=dct(bA.L,1,10),dB=dct(bB.L,1,6);
+ const nA=Math.round(1024*sr/48000),endB=Math.min(x.length,next,i+3*nA),endC=Math.min(x.length,next,i+8*nA);
+ const A=x.subarray(i,Math.min(x.length,i+nA)),bA=bandP(A,sr);
+ const pre=i>=nA?bandP(x.subarray(i-nA,i),sr).p:new Float64Array(NB);
+ const B=endB-(i+nA)>=nA/4?x.subarray(i+nA,endB):null,bB=B?bandP(B,sr):bA;
+ const sub=(p)=>Array.from(p,(v,b)=>Math.max(v-1.2*pre[b],v*.01));
+ const pA=sub(bA.p),pB=sub(bB.p),LA=pA.map(v=>10*Math.log10(v+1e-12)),LB=pB.map(v=>10*Math.log10(v+1e-12));
+ const dA=dct(LA,1,10),dB=dct(LB,1,6);
  let z=0;for(let k=1;k<A.length;k++)if((A[k]>=0)!==(A[k-1]>=0))z++;
- let eA=0,eB=0;for(const v of A)eA+=v*v;for(const v of B)eB+=v*v;
- const dec=B===A?0:10*Math.log10((eB/B.length+1e-12)/(eA/A.length+1e-12));
- const v=[...dA.o,...dB.o,dec/4,z/A.length*20,Math.log2(bA.cen+20)].map(n=>+n.toFixed(3));
- return{v,cen:Math.round(bA.cen)}}
+ const tA=pA.reduce((a,b)=>a+b,0),tB=pB.reduce((a,b)=>a+b,0),dec=B?10*Math.log10((tB+1e-12)/(tA+1e-12)):0;
+ let eC=0;for(let k=i+3*nA;k<endC;k++)eC+=x[k]*x[k];let eA=0;for(const q of A)eA+=q*q;const dec2=endC-(i+3*nA)>nA?10*Math.log10((eC/(endC-i-3*nA)+1e-12)/(eA/A.length+1e-12)):dec*2.5;
+ let cn=0;pA.forEach((v,b)=>cn+=v*bA.fc[b]);const cen=tA>0?cn/tA:0;
+ const v=[...dA.o,...dB.o,dec/4,dec2/8,z/A.length*20,Math.log2(cen+20)].map(n=>+n.toFixed(3));
+ return{v,cen:Math.round(cen)}}
+
+/* ---------- klik eruit poetsen ----------
+ Tijdens het aftellen hoort de microfoon de klik. Daaruit halen we (1) de exacte vertraging van dit toestel en
+ (2) een opname van de klik zoals de microfoon hem hoort. Die trekken we op elke tel van de opname af. */
+function corrIQ(x,p,cs,sn,n){let I=0,Q=0,e=0;if(p<0||p+n>x.length)return 0;for(let k=0;k<n;k++){const v=x[p+k];I+=v*cs[k];Q+=v*sn[k];e+=v*v}return e>0?Math.sqrt(I*I+Q*Q)/Math.sqrt(e):0}
+function declick(x,sr,f0,clk,ci){
+ const nT=Math.round(.02*sr),at=.002,mk=f=>{const cs=new Float32Array(nT),sn=new Float32Array(nT);let nn=0;for(let k=0;k<nT;k++){const t=k/sr,a=t<at?Math.pow(1e4,t/at)*1e-4:Math.pow(1e-4,(t-at)/.043);cs[k]=a*Math.cos(2*Math.PI*f*t);sn[k]=a*Math.sin(2*Math.PI*f*t);nn+=cs[k]*cs[k]+sn[k]*sn[k]}const g=Math.sqrt(nn/2);for(let k=0;k<nT;k++){cs[k]/=g;sn[k]/=g}return{cs,sn}};
+ const tp={0:mk(1320),1:mk(1760)},pos=c=>Math.round(c.t*sr-f0),cin=clk.slice(0,ci);
+ const sc=l=>cin.reduce((a,c)=>a+corrIQ(x,pos(c)+l,tp[+c.acc].cs,tp[+c.acc].sn,nT),0)/ci;
+ let best=0,bl=0;const l0=Math.round(-.01*sr),l1=Math.round(.3*sr);
+ for(let l=l0;l<=l1;l+=6){const v=sc(l);if(v>best){best=v;bl=l}}
+ for(let l=bl-6;l<=bl+6;l++){const v=sc(l);if(v>best){best=v;bl=l}}
+ if(best<.45)return null;
+ const pre=Math.round(.002*sr),nP=Math.round(.09*sr);
+ const seg=(p)=>p>=0&&p+nP<=x.length?x.slice(p,p+nP):null;
+ const xc=(a,b,o)=>{let s=0;for(let k=Math.max(0,-o);k<a.length&&k+o<b.length;k++)s+=a[k]*b[k+o];return s};
+ const align=(tpl,p,r)=>{let bo=0,bv=-1e9;for(let o=-r;o<=r;o++){const q=p+o;if(q<0||q+tpl.length>x.length)continue;let s=0;for(let k=0;k<tpl.length;k++)s+=tpl[k]*x[q+k];if(s>bv){bv=s;bo=o}}return p+bo};
+ const raw={0:[],1:[]};for(const c of cin){const p=pos(c)+bl-pre,sg=seg(p);if(sg)raw[+c.acc].push({p,sg})}
+ const tpl={};
+ for(const a of [0,1]){const L=raw[a];if(!L.length)continue;const ref=L[0].sg;const al=L.map((q,k)=>k?seg(align(ref,q.p,24)):q.sg).filter(Boolean);
+  const t=new Float32Array(nP);for(let k=0;k<nP;k++){const vs=al.map(q=>q[k]).sort((m,n)=>m-n);t[k]=vs[vs.length>>1]}tpl[a]=t}
+ if(!tpl[0])tpl[0]=tpl[1];if(!tpl[1])tpl[1]=tpl[0];
+ let n=0;for(const c of clk.slice(ci)){const t=tpl[+c.acc],p=align(t,pos(c)+bl-pre,8);if(p<0||p+nP>x.length)continue;for(let k=0;k<nP;k++)x[p+k]-=t[k];n++}
+ return{lat:bl/sr,n,score:best}}
 
 /* ---------- classificatie: k-NN met per-dimensie schaal op spreiding binnen klassen ---------- */
 let M=null;
@@ -248,7 +283,7 @@ function buildModel(){const X=[],Y=[];S.classes.forEach((c,k)=>{if(c.on)for(cons
 function nz(v){return v.map((x,j)=>(x-M.mu[j])*M.sc[j])}
 function dist(a,b){let s=0;for(let j=0;j<a.length;j++)s+=(a[j]-b[j])**2;return Math.sqrt(s)}
 function heur(f){const on=k=>S.classes[k].on;let c=f.cen<800?0:f.cen>4500?2:1;if(!on(c))c=[0,1,2,3].find(on)??0;return{c,conf:.5}}
-function classify(f,extra){if(!M)return heur(f);const z=nz(f.v),nb=M.X.map((x,k)=>[dist(z,x),M.Y[k]]);if(extra)for(const e of extra)nb.push([dist(z,nz(e.v)),-1]);
+function classify(f){if(!M)return heur(f);const z=nz(f.v),nb=M.X.map((x,k)=>[dist(z,x),M.Y[k]]);
  nb.sort((a,b)=>a[0]-b[0]);const k=Math.min(3,nb.length),sc={};let tot=0;for(let i=0;i<k;i++){const w=1/(nb[i][0]+.3);sc[nb[i][1]]=(sc[nb[i][1]]||0)+w;tot+=w}
  let best=null,bv=-1;for(const c in sc)if(sc[c]>bv){bv=sc[c];best=+c}return{c:best,conf:bv/tot}}
 
@@ -350,27 +385,24 @@ function recordLoop(){session('rec',async()=>{
  await waitCtx(end+.35,()=>abort);const r=recStop();if(abort||!r){status('Opname afgebroken.');return}
  overlay(false);analyzeTake(r,{t0,ls,b,L})})}
 
-function analyzeTake(r,{ls,b,L}){
- const{x,f0,sr}=r,lat=S.latency/1000,ons=detect(x,sr,S.sens/100);
+function analyze(r,{ls,b,L}){
+ const{f0,sr}=r;let x=r.x,lat=S.latency/1000,dc=null;
+ if(S.click!=='off'&&S.clickVol>0){x=x.slice();const t0=ls-4*b,clk=[];for(let i=0;i<4;i++)clk.push({t:t0+i*b,acc:i===0});
+  if(S.click==='on')for(let k=0;k<L;k++)clk.push({t:ls+k*b,acc:k%4===0});dc=declick(x,sr,f0,clk,4);if(dc)lat=dc.lat}
+ const ons=detect(x,sr,S.sens/100);
  const it=ons.map((o,k)=>({...o,rb:((f0+o.i)/sr-lat-ls)/b,next:k+1<ons.length?ons[k+1].i:x.length}));
- const tol=.028/b,near=v=>Math.abs(v-Math.round(v))<tol;
- const ck=[],cl=[];
- if(S.click!=='off')for(const o of it)if(o.rb>-4.5&&o.rb<-.5&&near(o.rb)){o.f=feat(x,sr,o.i,o.next);ck.push(o.f);cl.push(o.lvl)}
- const cLv=cl.length>=2?cl.sort((a,b)=>a-b)[cl.length>>1]:0;
- const W=Math.min(.06/b,.125),ev=[];let dropped=0;
- for(const o of it){if(o.rb<-W||o.rb>=L-W)continue;o.f=o.f||feat(x,sr,o.i,o.next);
-  const onClick=S.click==='on'&&cLv&&near(o.rb);
-  if(onClick&&o.lvl<1.8*cLv){dropped++;continue}
-  const k=classify(o.f,onClick?ck:null);if(k.c===-1&&o.lvl<5*cLv){dropped++;continue}
-  const c=k.c===-1?classify(o.f).c:k.c;
+ const W=Math.min(.06/b,.125),ev=[];
+ for(const o of it){if(o.rb<-W||o.rb>=L-W)continue;o.f=feat(x,sr,o.i,o.next);const k=classify(o.f),c=k.c;
   const s0=Math.max(0,o.i-Math.round(.002*sr)),s1=Math.min(x.length,o.i+Math.round(.4*sr),o.next),d=x.slice(s0,s1);
   let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));const fd=Math.min(d.length,Math.round(.008*sr));for(let i=0;i<fd;i++)d[d.length-1-i]*=i/fd;if(pk>0)for(let i=0;i<d.length;i++)d[i]*=.9/pk;
   ev.push({b:((o.rb%L)+L)%L,c,v:1,lvl:o.lvl,conf:k.conf,sl:{d,sr}})}
  [0,1,2,3].forEach(c=>{const e=ev.filter(q=>q.c===c);if(!e.length)return;const ref=Math.max(...e.map(q=>q.lvl));e.forEach(q=>q.v=clamp(1+20*Math.log10(q.lvl/ref)/24,.15,1))});
+ return{ev,dc}}
+function analyzeTake(r,o){const{ev,dc}=analyze(r,o),L=o.L;if(dc){S.latency=Math.round(dc.lat*1000);save();ui()}
  if(!ev.length){status('Geen slagen gehoord. Dichter bij de microfoon, of gevoeligheid omhoog.',1);return}
  pushUndo();ev.sort((a,b)=>a.b-b.b);P={L,ev};sel=null;save();draw();
  const cnt=[0,1,2,3].map(c=>[c,ev.filter(e=>e.c===c).length]).filter(a=>a[1]).map(a=>a[1]+'× '+S.classes[a[0]].name).join(', ');
- status(`${ev.length} slagen: ${cnt}.${dropped?` ${dropped} klik${dropped>1?'ken':''} weggefilterd.`:''}${M?'':' Tip: leer de app je eigen geluiden voor betere herkenning.'} Tik een slag om hem te wijzigen.`);
+ status(`${ev.length} slagen: ${cnt}.${dc?` Klik eruit gefilterd, vertraging ${S.latency} ms.`:''}${M?'':' Tip: leer de app je eigen geluiden voor betere herkenning.'} Tik een slag om hem te wijzigen.`);
  play()}
 
 function trainClass(c){session('train',async()=>{const t0=ctx.currentTime+.2,end=t0+4;overlay(true);
@@ -389,11 +421,12 @@ function testRun(){session('test',async()=>{const t0=ctx.currentTime+.2,end=t0+4
  out.innerHTML='<div class="chips">'+res.map(q=>`<span class="chip${q.conf<.67?' weak':''}" style="background:${COL[q.c]}">${esc(S.classes[q.c].name)}</span>`).join('')+'</div><p class="note">Gestippeld = twijfelgeval. Klopt een geluid vaak niet: Leer dat geluid nog een ronde.</p>';
  status(`Test: ${ons.length} slagen gehoord.`)})}
 
+function latFrom(r,t0,n,gap){const ts=detect(r.x,r.sr,.8).map(o=>(r.f0+o.i)/r.sr),d=[];
+ for(let i=0;i<n;i++){const tc=t0+i*gap,h=ts.find(t=>t>tc-.05&&t<tc+.33);if(h!==undefined)d.push(h-tc)}return d}
 function calibrate(){session('cal',async()=>{const t0=ctx.currentTime+.5,n=8,gap=.4;for(let i=0;i<n;i++)click(t0+i*gap,true,.9,recBus);
  overlay(true);ovLoop(now=>({big:'Meten',sub:'Even stil zijn…',p:clamp((now-t0)/(n*gap),0,1)}));
  await waitCtx(t0+n*gap+.3,()=>abort);const r=recStop();if(abort||!r)return;
- const ts=detect(r.x,r.sr,.8).map(o=>(r.f0+o.i)/r.sr),d=[];
- for(let i=0;i<n;i++){const tc=t0+i*gap,h=ts.find(t=>t>tc-.05&&t<tc+.33);if(h!==undefined)d.push(h-tc)}
+ const d=latFrom(r,t0,n,gap);
  if(d.length<5){status('Te weinig tikken gehoord. Volume omhoog, geen koptelefoon, en probeer opnieuw.',1);return}
  d.sort((a,b)=>a-b);const med=d[d.length>>1],spr=(d[d.length-2]-d[1])*500;S.latency=Math.round(med*1000);save();ui();
  status(`Vertraging gemeten: ${S.latency} ms (${d.length} van 8 tikken, spreiding ±${spr.toFixed(1)} ms).`)})}
@@ -479,7 +512,7 @@ const ro=new ResizeObserver(()=>draw());ro.observe($('#gs'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop()});
 buildModel();cards();draw();ui();
 status(M?'Klaar. Druk op Opnemen.':'Begin onderaan bij "Leer de app jouw geluiden", of probeer meteen Opnemen.');
-window.BB={detect,feat,classify,buildModel,T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
+window.BB={detect,feat,classify,buildModel,analyze,latFrom,declick,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
 }
 </script>
 </body>
