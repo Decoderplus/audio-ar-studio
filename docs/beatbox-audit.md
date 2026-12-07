@@ -1,0 +1,45 @@
+# Beatbox naar drums: audit v3
+
+App: `beatbox.html`. Screenshot van het dashboard: `docs/beatbox-dashboard.png`.
+
+## 1. Technische audit
+
+| # | Bevinding | Ernst | Actie |
+|---|---|---|---|
+| T1 | Bij een tempowissel tijdens afspelen kon een slag dubbel klinken of wegvallen: wat al was ingepland liep niet gelijk met de nieuwe tempoberekening | Middel | Opgelost: de loop houdt dezelfde positie aan op het punt tot waar al is ingepland |
+| T2 | Na de opname bevroor het scherm zonder melding tijdens de analyse (0,6 s op een computer bij 8 maten op 60 BPM, op een iPhone naar schatting 1–2 s) | Laag | Opgelost: melding "Analyseren…" |
+| T3 | Canvas op schermen met pixelratio 3 werd bij 8 maten erg groot (geheugen) | Laag | Opgelost: pixelratio begrensd op 2 |
+| T4 | Bij elke beweging van een schuifje werden alle knoppenrijen opnieuw opgebouwd | Laag | Opgelost: knoppenrijen worden één keer gebouwd en daarna alleen bijgewerkt |
+| T5 | Een kapotte opgeslagen instelling (grid, kit, mixer) kon de app laten crashen | Laag | Opgelost: opgeslagen waarden worden gecontroleerd bij het laden |
+| T6 | De drumkits verschilden tot 12 dB in volume (808-hihat veel te zacht, techno-kick te hard) | Middel | Opgelost: elke klank is offline gerenderd en gemeten; nu ongeveer 3 dB verschil |
+| T7 | Bij elke opname vraagt de app de microfoon opnieuw aan. Als app op het beginscherm kan iOS dan opnieuw om toestemming vragen | Laag | Bewust zo gelaten: met de microfoon open gaat iOS zachter of via de oorspeaker afspelen |
+| T8 | Gaat het scherm uit, dan stopt het afspelen. Scherm-aan houden werkt pas vanaf iOS 16.4 | Laag | Bewust zo gelaten; vermeld bij de tips |
+| T9 | Je eigen beatbox-geluiden (de klank "Mijn eigen geluid") zijn na herladen weg; de loop zelf en de geleerde geluiden blijven bewaard | Laag | Later: opslaan in IndexedDB |
+| T10 | Niet getest op een echte iPhone met echte stem; alle cijfers komen uit nagemaakte opnames | Hoog (onzeker) | Eerste praktijktest door Gijs |
+
+**Herkenning na de audit** (18 nagemaakte opnames, 6 scenario's): 91% van de slagen gevonden, 99% juist herkend, timing meestal binnen 1–2 ms. De vertraging wordt automatisch gemeten: 44,65 ms gemeten bij werkelijk 45 ms.
+
+## 2. Gebruiksaudit
+
+Uitgangspunt: één hand vrij, gitaar om, telefoon op de standaard, zo min mogelijk handelingen.
+
+| # | Probleem | Wat er nu is |
+|---|---|---|
+| G1 | Eén lange pagina: opnemen, groove, leren en instellingen door elkaar | Drie tabs: Jam, Leren, Instellingen. Jam is het dashboard |
+| G2 | Tempo instellen ging per tik ±1 | Tap-tempo-knop (3–4 keer tikken), plus ±-knoppen met ingedrukt houden |
+| G3 | Je kon tijdens het jammen geen spoor uitzetten | Activator-knop per spoor (genummerd vakje zoals in Ableton): tik = spoor aan/uit |
+| G4 | De drumklank zat verstopt in een keuzelijst per geluid | Drumkit als drie grote tegels (Rock, 808, Techno). Tikken laat meteen een voorbeeld horen |
+| G5 | Geen visuele houvast tijdens het spelen | Positieteller (maat.tel.zestiende), meters per spoor die oplichten bij elke slag, mastermeter |
+| G6 | De volumeverhouding tussen kick, snare en hihat lag vast | Mixer met schuif per spoor plus master |
+| G7 | Een nieuwe gebruiker vond de leer-stap niet (stond onderaan) | Melding "Eerste keer?" bovenaan Jam, met een knop naar Leren |
+| G8 | Noten waren rondjes; hardheid moeilijk te zien | Noten zoals een MIDI-clip: blokje met velocity-streepje, zachte noten lichter |
+| G9 | Statusteksten waren lang | Ingekort |
+
+**Bewust niet gedaan** (houdt het eenvoudig): geen meerdere clips/scènes, geen effecten per spoor, geen eigen kits samenstellen.
+
+## 3. Open punten (Later)
+
+- Opnemen terwijl de loop speelt (overdub)
+- Exporteren als WAV of MIDI
+- Kick plus hihat tegelijk herkennen
+- Eigen beatbox-klanken bewaren na herladen
