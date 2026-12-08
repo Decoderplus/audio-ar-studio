@@ -153,3 +153,13 @@ Vraag: niet meer zelf op ● tikken om te stoppen, en de opname moet precies op 
   - Staat de loop stil, dan hoor je de klank twee keer: hard en zacht. Loopt de loop, dan hoor je de nieuwe klank meteen in de groove.
 - **Niveaus:** gelijkgetrokken met de kit-klanken. Daarvoor is de energie offline gemeten en is het verschil voor de helft gecorrigeerd. Pieken blijven onder ±1,1, zodat korte klanken niet vervormen.
 - **Vetter en de shaker-laag:** volgen de soort klank via `vcat`, dus een bibliotheek-hihat telt nog steeds als hihat.
+
+## 10. 808-sub hoorbaar op iPhone (v11)
+
+- **Probleem:** de 808-boem is een sinus van 50 Hz. Een telefoonspeaker geeft vrijwel niets onder ~200 Hz.
+  - Gemeten met een dubbel 250 Hz-hoogdoorlaatfilter als "telefoon": de staart (0,1–0,8 s) kwam ~49 dB zachter door, dus onhoorbaar.
+- **Oplossing:** `boom()`. Dezelfde toon gaat ook hard vervormd mee (shp 10, oneven boventonen), gefilterd op 160–900 Hz, op 0,45× het niveau.
+  - Je oor vult de grondtoon zelf aan (missing fundamental).
+  - Op een koptelefoon blijft de schone sub en komt er wat grit bij, zoals bij moderne 808's.
+- **Resultaat:** de staart is op de telefoon ~31 dB luider (808-kit −17 dB, bibliotheek "808 lang" −20 dB ten opzichte van vol bereik).
+  - Geldt voor de 808-kit-kick en voor "808 lang" uit de bibliotheek.

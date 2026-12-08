@@ -424,6 +424,12 @@ function metal(t,dur,mul){const m=gn();m.gain.value=.18;for(const f of MET)osc('
 function choke(t){if(openChoke){openChoke.gain.setTargetAtTime(0,t,.012);openChoke=null}}
 function clapV(t,v,o,f,tail,d){const g=gn();g.gain.setValueAtTime(.0001,t);[0,.011,.022].forEach(q=>{g.gain.setValueAtTime(v*.8,t+q);g.gain.exponentialRampToValueAtTime(v*.15,t+q+.009)});
  g.gain.setValueAtTime(v*.7,t+.033);g.gain.exponentialRampToValueAtTime(.0001,t+.033+tail);const n=chain(nzs(t,tail+.1),filt('bandpass',f,.9),g);d?chain(n,shp(d),o):n.connect(o)}
+// 808-boem die je ook op een telefoonspeaker hoort. Zo'n speaker geeft vrijwel niets onder ~200 Hz, dus de grondtoon (50 Hz) valt weg.
+// Daarom gaat dezelfde toon ook hard vervormd en gefilterd (160-900 Hz) mee: die boventonen hoor je wel, en je oor vult de lage toon zelf aan.
+let BOOMH=.45;
+function boom(t,v,o,fA,fB,dt,dec,drv){const s=osc('sine',fB,t,dec+.25);sweep(s,t,fA,fB,dt);
+ chain(s,E(t,v,dec,.002),shp(drv),o);
+ chain(s,shp(10),filt('highpass',160),filt('lowpass',900),E(t,v*BOOMH,dec*.85,.004),o)}
 const KIT={
  rock:{
   kick(t,v,o){const s=osc('sine',120,t,.6);sweep(s,t,120,52,.07);chain(s,E(t,v,.45,.002),filt('lowpass',3000),o);chain(nzs(t,.03),filt('bandpass',3500,1),E(t,v*.35,.012),o);chain(osc('triangle',75,t,.25),E(t,v*.3,.18,.003),o)},
@@ -434,7 +440,7 @@ const KIT={
   rim(t,v,o){chain(osc('triangle',520,t,.06),E(t,v*.5,.04),o);chain(nzs(t,.03),filt('bandpass',2200,2),E(t,v*.5,.025),o)},
   tom(t,v,o){const s=osc('sine',115,t,.6);sweep(s,t,115,78,.3);chain(s,E(t,v*.9,.5,.002),o);chain(nzs(t,.05),filt('bandpass',500,1),E(t,v*.2,.04),o)}},
  '808':{
-  kick(t,v,o){const s=osc('sine',105,t,1.3);sweep(s,t,105,50,.025);chain(s,E(t,v,1.1,.002),shp(1.6),o)},
+  kick(t,v,o){boom(t,v,o,105,50,.025,1.1,1.6)},
   snare(t,v,o){chain(osc('triangle',238,t,.2),E(t,v*.45,.12),o);chain(osc('triangle',476,t,.15),E(t,v*.25,.08),o);chain(nzs(t,.25),filt('highpass',1800),E(t,v*.6,.18),o)},
   hat(t,v,o){choke(t);chain(metal(t,.1,1),filt('bandpass',10000,1),filt('highpass',7000),E(t,v*5.5,.05),o)},
   ohat(t,v,o){choke(t);const c=gn();chain(metal(t,.6,1),filt('bandpass',10000,1),filt('highpass',7000),E(t,v*4.5,.38),c,o);openChoke=c},
@@ -454,7 +460,7 @@ const KIT={
 const LIB=[
  {id:'x-kpunch',cat:'kick',n:'Punch',d:'kort en strak',g:1.07,f(t,v,o){const s=osc('sine',165,t,.35);sweep(s,t,165,55,.04);chain(s,E(t,v,.28,.001),shp(2),o);chain(nzs(t,.012),filt('bandpass',4000,1),E(t,v*.4,.008),o)}},
  {id:'x-kboom',cat:'kick',n:'Boom bap',d:'warm, beetje vies',g:0.95,f(t,v,o){const s=osc('sine',95,t,.5);sweep(s,t,95,48,.06);chain(s,E(t,v,.4,.003),shp(3),filt('lowpass',1800),o);chain(nzs(t,.02),filt('lowpass',1200),E(t,v*.25,.015),o)}},
- {id:'x-k808',cat:'kick',n:'808 lang',d:'lange bastoon',g:0.81,f(t,v,o){const s=osc('sine',62,t,1.2);sweep(s,t,110,52,.03);chain(s,E(t,v,1,.002),shp(2.4),o)}},
+ {id:'x-k808',cat:'kick',n:'808 lang',d:'lange bastoon',g:0.81,f(t,v,o){boom(t,v,o,110,52,.03,1,2.4)}},
  {id:'x-kknock',cat:'kick',n:'Knock',d:'droge tik, weinig bas',g:1.58,f(t,v,o){const s=osc('triangle',140,t,.2);sweep(s,t,140,70,.025);chain(s,E(t,v,.15,.001),o);chain(nzs(t,.02),filt('bandpass',1200,1.5),E(t,v*.35,.012),o)}},
  {id:'x-scrack',cat:'snare',n:'Crack',d:'hoog en snijdend',g:0.79,f(t,v,o){chain(osc('triangle',260,t,.1),E(t,v*.45,.07),o);chain(osc('triangle',520,t,.08),E(t,v*.2,.05),o);chain(nzs(t,.2),filt('highpass',2000),E(t,v*.7,.14),shp(2.5),o)}},
  {id:'x-sclap',cat:'snare',n:'Clap',d:'handklap',g:1.53,f(t,v,o){clapV(t,v*1.3,o,1300,.2)}},
@@ -474,7 +480,7 @@ const vcat=v=>LIBM[v]?LIBM[v].cat:v;
  tik 2: daarbij een shaker die de lege zestienden vult, in jouw groove (swing, triolen, syncopen blijven) */
 // niveaus offline gemeten: sub ~6 dB onder de kick (808: 10 dB), clap ~12 dB onder de snare, shaker ~10 dB onder de hihat
 const FATPAR={rock:.55,'808':.4,techno:.45},SUBV={rock:.42,'808':.6,techno:.68},SHK={rock:.65,'808':.48,techno:.7};
-const FAT={
+let fatOnly=false;const FAT={
  // vervormd, zodat er boventonen (100-300 Hz) bij komen: dan hoor je de sub ook op een telefoonspeaker
  sub(t,v,o){const s=osc('sine',72,t,.6);sweep(s,t,72,50,.12);chain(s,E(t,1,.4,.006),shp(3.2),filt('lowpass',420),E(t,v,.42,.006),o)},
  shaker(t,v,o){chain(nzs(t,.1),filt('highpass',5000),filt('bandpass',8200,.8),E(t,v,.06,.012),o)}};
@@ -489,9 +495,10 @@ function trig(ev,t,silentFlash){const cl=S.classes[ev.c];if(!cl)return;const v=S
  fatLayer(cl,t,v,o);
  if(!silentFlash&&!S.mix[ev.c].m)flashQ.push({c:ev.c,t,v})}
 // testhulp: één klank offline renderen en piek/RMS meten
-async function renderVoice(kit,voice,v){const sr=48000,oc=new OfflineAudioContext(1,sr*1.5,sr),sv=[ctx,noiseB,openChoke];ctx=oc;noiseB=mkNoise(oc);
- try{const lb=LIBM[voice];lb?lb.f(.01,v*lb.g,oc.destination):KIT[kit][voice](.01,v,oc.destination)}finally{[ctx,noiseB,openChoke]=sv}const b=await oc.startRendering(),d=b.getChannelData(0);let pk=0,e=0,n=0;for(const x of d){pk=Math.max(pk,Math.abs(x));e+=x*x}
- const thr=pk*.1;for(let i=d.length-1;i>=0;i--)if(Math.abs(d[i])>thr){n=i;break}return{pk:+pk.toFixed(3),rms:+Math.sqrt(e/d.length).toFixed(4),len:Math.round(n/sr*1000)}}
+async function renderVoice(kit,voice,v,hp){const sr=48000,oc=new OfflineAudioContext(1,sr*1.5,sr),sv=[ctx,noiseB,openChoke];ctx=oc;noiseB=mkNoise(oc);
+ try{let d0=oc.destination;if(hp){const a=oc.createBiquadFilter(),b2=oc.createBiquadFilter();a.type=b2.type='highpass';a.frequency.value=b2.frequency.value=hp;a.connect(b2);b2.connect(d0);d0=a}
+  const lb=LIBM[voice];lb?lb.f(.01,v*lb.g,d0):(fatOnly?FAT[voice](.01,v,d0):KIT[kit][voice](.01,v,d0))}finally{[ctx,noiseB,openChoke]=sv}const b=await oc.startRendering(),d=b.getChannelData(0);let pk=0,e=0,n=0;for(const x of d){pk=Math.max(pk,Math.abs(x));e+=x*x}
+ const thr=pk*.1;for(let i=d.length-1;i>=0;i--)if(Math.abs(d[i])>thr){n=i;break}let te=0;const a0=Math.round(.11*sr),a1=Math.round(.8*sr);for(let i=a0;i<a1;i++)te+=d[i]*d[i];return{pk:+pk.toFixed(3),rms:+Math.sqrt(e/d.length).toFixed(4),tail:Math.sqrt(te/(a1-a0)),len:Math.round(n/sr*1000)}}
 
 /* ---------- afspelen ---------- */
 let playing=false,Ls=0,lastTo=0,timer=null,wake=null;
@@ -514,7 +521,7 @@ function wavBlob(x,sr){const n=x.length,ab=new ArrayBuffer(44+n*2),d=new DataVie
  w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,sr*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
  for(let i=0;i<n;i++)d.setInt16(44+i*2,Math.round(clamp(x[i],-1,1)*32767),true);return new Blob([ab],{type:'audio/wav'})}
 async function shareTake(){if(!lastTake){status('Neem eerst iets op.',1);return}const T2=lastTake,dt=new Date(),p2=n=>String(n).padStart(2,'0'),stamp=`${dt.getFullYear()}${p2(dt.getMonth()+1)}${p2(dt.getDate())}-${p2(dt.getHours())}${p2(dt.getMinutes())}`;
- const info={app:'beatbox-drums',versie:10,tempoModus:T2.free?'volg':'vast',tellen:T2.beats,datum:dt.toString(),toestel:navigator.userAgent,sr:T2.sr,bpm:T2.bpm,maten:T2.L/4,loopStartSample:Math.round(T2.ls*T2.sr-T2.f0),beatSamples:T2.b*T2.sr,vertragingGebruikt:T2.lat,instellingen:{click:S.click,clickVol:S.clickVol,sens:S.sens,latency:S.latency,kit:S.kit,classes:S.classes},gevonden:T2.ev,onsets:T2.all,geleerd:T};
+ const info={app:'beatbox-drums',versie:11,tempoModus:T2.free?'volg':'vast',tellen:T2.beats,datum:dt.toString(),toestel:navigator.userAgent,sr:T2.sr,bpm:T2.bpm,maten:T2.L/4,loopStartSample:Math.round(T2.ls*T2.sr-T2.f0),beatSamples:T2.b*T2.sr,vertragingGebruikt:T2.lat,instellingen:{click:S.click,clickVol:S.clickVol,sens:S.sens,latency:S.latency,kit:S.kit,classes:S.classes},gevonden:T2.ev,onsets:T2.all,geleerd:T};
  const files=[new File([wavBlob(T2.raw,T2.sr)],`beatbox-${stamp}-opname.wav`,{type:'audio/wav'}),new File([JSON.stringify(info)],`beatbox-${stamp}-info.json`,{type:'application/json'})];
  trainRaw.forEach((r,c)=>{if(r)files.push(new File([wavBlob(r.x,r.sr)],`beatbox-${stamp}-leren-${c+1}.wav`,{type:'audio/wav'}))});
  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'Beatbox-opname'});status('Gedeeld.');return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -871,7 +878,7 @@ const ro=new ResizeObserver(()=>{if(S.tab==='jam')draw()});ro.observe($('#gs'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop()});
 T=T.map(cleanSet);relayer();buildModel();kits();mixer();cards();tab(M?S.tab:'jam');ui();
 status(M?'Klaar. Druk op ● om op te nemen.':'Druk op ● om meteen te proberen, of leer eerst je geluiden.');
-window.BB={LIB,Ls:()=>Ls,playing:()=>playing,liveEst:(x,sr,ref,bars)=>{S.bpm=ref;return liveEst(x,sr,bars)},tempoFit,liveDet,outAn:()=>outAn,KIT,genLay,FAT,doFat,polish,P:()=>P,setWin:v=>WIN=v,envOf,trackBeats,tails,tempoFit,analyzeFree,junk,cleanSet,wavBlob,lt:()=>lastTake,detect,feat,classify,buildModel,analyze,latFrom,declick,renderVoice,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
+window.BB={setBoomH:v=>BOOMH=v,setFatOnly:v=>fatOnly=v,LIB,Ls:()=>Ls,playing:()=>playing,liveEst:(x,sr,ref,bars)=>{S.bpm=ref;return liveEst(x,sr,bars)},tempoFit,liveDet,outAn:()=>outAn,KIT,genLay,FAT,doFat,polish,P:()=>P,setWin:v=>WIN=v,envOf,trackBeats,tails,tempoFit,analyzeFree,junk,cleanSet,wavBlob,lt:()=>lastTake,detect,feat,classify,buildModel,analyze,latFrom,declick,renderVoice,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
 }
 </script>
 </body>
