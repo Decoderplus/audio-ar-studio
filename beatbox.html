@@ -461,7 +461,7 @@ function wavBlob(x,sr){const n=x.length,ab=new ArrayBuffer(44+n*2),d=new DataVie
  w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,sr*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
  for(let i=0;i<n;i++)d.setInt16(44+i*2,Math.round(clamp(x[i],-1,1)*32767),true);return new Blob([ab],{type:'audio/wav'})}
 async function shareTake(){if(!lastTake){status('Neem eerst iets op.',1);return}const T2=lastTake,dt=new Date(),p2=n=>String(n).padStart(2,'0'),stamp=`${dt.getFullYear()}${p2(dt.getMonth()+1)}${p2(dt.getDate())}-${p2(dt.getHours())}${p2(dt.getMinutes())}`;
- const info={app:'beatbox-drums',versie:5,tempoModus:T2.free?'volg':'vast',tempoFit:T2.fit,datum:dt.toString(),toestel:navigator.userAgent,sr:T2.sr,bpm:T2.bpm,maten:T2.L/4,loopStartSample:Math.round(T2.ls*T2.sr-T2.f0),beatSamples:T2.b*T2.sr,vertragingGebruikt:T2.lat,instellingen:{click:S.click,clickVol:S.clickVol,sens:S.sens,latency:S.latency,kit:S.kit,classes:S.classes},gevonden:T2.ev,onsets:T2.all,geleerd:T};
+ const info={app:'beatbox-drums',versie:6,tempoModus:T2.free?'volg':'vast',tellen:T2.beats,datum:dt.toString(),toestel:navigator.userAgent,sr:T2.sr,bpm:T2.bpm,maten:T2.L/4,loopStartSample:Math.round(T2.ls*T2.sr-T2.f0),beatSamples:T2.b*T2.sr,vertragingGebruikt:T2.lat,instellingen:{click:S.click,clickVol:S.clickVol,sens:S.sens,latency:S.latency,kit:S.kit,classes:S.classes},gevonden:T2.ev,onsets:T2.all,geleerd:T};
  const files=[new File([wavBlob(T2.raw,T2.sr)],`beatbox-${stamp}-opname.wav`,{type:'audio/wav'}),new File([JSON.stringify(info)],`beatbox-${stamp}-info.json`,{type:'application/json'})];
  trainRaw.forEach((r,c)=>{if(r)files.push(new File([wavBlob(r.x,r.sr)],`beatbox-${stamp}-leren-${c+1}.wav`,{type:'audio/wav'}))});
  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'Beatbox-opname'});status('Gedeeld.');return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -508,7 +508,9 @@ function recordLoop(){if(S.tempo==='volg')return recordFree();tab('jam');session
 /* ---------- tempo uit je eigen spel ----------
  Zoekt het 16e-raster dat het best op je slagen past (60-200 BPM), kiest het laagste tempo dat je slagen nog net zo goed
  verklaart, en verfijnt tempo en fase met een lineaire fit. ref = ingesteld tempo, alleen om te kiezen tussen T en 2T. */
-function tempoFit(t,w,ref){const W=w.reduce((a,b)=>a+b,0)||1;
+let WIN=10;function tempoFit(tA,wA,ref){
+ // tempo kiezen op de eerste 10 seconden (daar schuift het tempo nog weinig); daarna fit op alles, met een term voor schuivend tempo
+ let m=tA.findIndex(x=>x>tA[0]+WIN);if(m<0||m<10)m=tA.length;const t=tA.slice(0,m),w=wA.slice(0,m),W=w.reduce((a,b)=>a+b,0)||1;
  const fit=bpm=>{const p=15/bpm;let re=0,im=0;for(let i=0;i<t.length;i++){const ph=2*Math.PI*t[i]/p;re+=w[i]*Math.cos(ph);im+=w[i]*Math.sin(ph)}return Math.hypot(re,im)/W};
  const lmax=c=>{let b=c,f=fit(c);for(let x=c-.3;x<=c+.3;x+=.02){const v=fit(x);if(v>f){f=v;b=x}}return{bpm:b,f}};
  // alle toppen; het LAAGSTE tempo dat bijna net zo goed past wint (een sneller raster past altijd ook, bv. 3:2 of 2:1)
@@ -520,7 +522,15 @@ function tempoFit(t,w,ref){const W=w.reduce((a,b)=>a+b,0)||1;
  let p=15/T,a;{let re=0,im=0;for(let i=0;i<t.length;i++){const ph=2*Math.PI*t[i]/p;re+=w[i]*Math.cos(ph);im+=w[i]*Math.sin(ph)}a=Math.atan2(im,re)/(2*Math.PI)*p}
  for(let it=0;it<3;it++){let sw=0,sn=0,st=0,snn=0,snt=0;for(let i=0;i<t.length;i++){const n=Math.round((t[i]-a)/p),q=w[i];sw+=q;sn+=q*n;st+=q*t[i];snn+=q*n*n;snt+=q*n*t[i]}
   const d=sw*snn-sn*sn;if(Math.abs(d)<1e-9)break;const p2=(sw*snt-sn*st)/d;if(!(p2>0)||Math.abs(p2/p-1)>.05)break;a=(st-p2*sn)/sw;p=p2}
- return{bpm:15/p,p,a,fit:fit(15/p),fitRef:fit(ref)}}
+ // stap voor stap uitbreiden naar de hele opname: t = a + p*n + q*n^2 (q = tempo dat langzaam schuift)
+ let q=0;const nOf=x=>{if(Math.abs(q)<1e-12)return(x-a)/p;const D=p*p+4*q*(x-a);return D>0?(-p+Math.sqrt(D))/(2*q):(x-a)/p};
+ for(let end=t[t.length-1]+3;;end+=3){const ix=[];for(let i=0;i<tA.length;i++)if(tA[i]<=end)ix.push(i);
+  if(ix.length>=8){const M=[[0,0,0],[0,0,0],[0,0,0]],v=[0,0,0];for(const i of ix){const n=Math.round(nOf(tA[i])),f=[1,n,n*n],qq=wA[i];for(let r=0;r<3;r++){v[r]+=qq*f[r]*tA[i];for(let c=0;c<3;c++)M[r][c]+=qq*f[r]*f[c]}}
+   const sol=solve3(M,v);if(sol&&sol[1]>0){const span=Math.round(nOf(tA[ix[ix.length-1]]));if(Math.abs(2*sol[2]*span/sol[1])<.15){a=sol[0];p=sol[1];q=sol[2]}}}
+  if(end>tA[tA.length-1])break}
+ return{bpm:15/p,p,a,q,nOf,fit:fit(15/p),fitRef:fit(ref)}}
+function solve3(M,v){const A=M.map((r,i)=>[...r,v[i]]);for(let c=0;c<3;c++){let pv=c;for(let r=c+1;r<3;r++)if(Math.abs(A[r][c])>Math.abs(A[pv][c]))pv=r;[A[c],A[pv]]=[A[pv],A[c]];if(Math.abs(A[c][c])<1e-12)return null;
+ for(let r=0;r<3;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<4;k++)A[r][k]-=f*A[c][k]}}return[0,1,2].map(i=>A[i][3]/A[i][i])}
 // rommel eruit: slagen 30 dB zachter dan je echte slagen zijn ruis, adem of galm
 function junk(ons){if(ons.length<4)return ons;const lv=ons.map(o=>o.lvl).sort((a,b)=>a-b),p90=lv[Math.floor(.9*(lv.length-1))];return ons.filter(o=>o.lvl>=.03*p90)}
 // naslag eruit: het tweede deel van één geluid ("oem" van boem, "f" van pf) komt kort na een veel hardere slag.
@@ -528,6 +538,18 @@ function junk(ons){if(ons.length<4)return ons;const lv=ons.map(o=>o.lvl).sort((a
 function tails(ons,sr,p16){const out=[];for(const o of ons){const ld=out[out.length-1];if(ld&&(o.i-ld.i)/sr<.8*p16&&o.lvl<.18*ld.lvl)continue;out.push(o)}return out}
 // leervoorbeelden die qua klankkleur ver van de rest van dat geluid liggen (adem, tik, verkeerd geluid) weglaten
 function cleanSet(fs){if(fs.length<4)return fs;const lc=f=>Math.log2(f.cen+20),q=fs.map(lc).sort((a,b)=>a-b),md=q[q.length>>1];return fs.filter(f=>Math.abs(lc(f)-md)<1.3)}
+/* ---------- tellen per stuk bijstellen (Volg mij) ----------
+ Het tempo komt uit tempoFit. Daarna zoekt dit per tel de beste plek, dicht bij dat rechte raster (dynamisch programmeren, Ellis 2007),
+ zodat een tempo dat schuift of een tel die net te vroeg of te laat is, de rest niet scheeftrekt. */
+const BFR=200;
+function envOf(t,w,len){const n=Math.ceil(len*BFR)+1,e=new Float32Array(n),sg=2;for(let i=0;i<t.length;i++){const c=t[i]*BFR;for(let k=Math.max(0,Math.floor(c-3*sg));k<=Math.min(n-1,Math.ceil(c+3*sg));k++)e[k]+=w[i]*Math.exp(-((k-c)**2)/(2*sg*sg))}return e}
+function trackBeats(e,P,n0,nEnd,gb,al=30,ga=30){const n=e.length,C=new Float32Array(n).fill(-1e9),Bk=new Int32Array(n).fill(-1),Pf=P*BFR;
+ let mx=0;for(const v of e)mx=Math.max(mx,v);mx=mx||1;const dev=i=>{const f=gb(i/BFR);return f-Math.round(f)};C[n0]=e[n0]/mx;
+ for(let i=n0+1;i<n;i++){const lo=Math.max(n0,Math.round(i-1.3*Pf)),hi=Math.round(i-.77*Pf);let bv=-1e9,bj=-1;
+  for(let j=lo;j<=hi;j++){if(C[j]<=-1e8)continue;const v=C[j]-al*Math.log((i-j)/Pf)**2;if(v>bv){bv=v;bj=j}}
+  if(bj>=0){C[i]=e[i]/mx-ga*dev(i)**2+bv;Bk[i]=bj}}
+ let be=n0,bv=-1e9;for(let i=Math.max(n0,Math.round(nEnd-Pf));i<=Math.min(n-1,Math.round(nEnd+.2*Pf));i++)if(C[i]>bv){bv=C[i];be=i}
+ const bt=[];for(let i=be;i>=0;i=Bk[i]){bt.unshift(i/BFR);if(i===n0)break}return bt}
 // Volg mij: geen klik, geen aftellen. Jij speelt, de app haalt tempo, de 1 en het aantal maten uit je spel.
 function recordFree(){tab('jam');session('rec',async()=>{const t0=ctx.currentTime+.1,max=40;
  overlay(true);ovLoop(now=>{const s=Math.max(0,now-t0);return{big:s<1?'Go':Math.floor(s)+'s',cnt:s<1?1:0,sub:'Speel in je eigen tempo, 1 tot 4 maten. Tik ● als je klaar bent.',p:clamp(s/max,0,1)}});
@@ -535,20 +557,25 @@ function recordFree(){tab('jam');session('rec',async()=>{const t0=ctx.currentTim
  if(r.x.length<r.sr*1.5){status('Te kort: speel minstens één maat.',1);return}
  micStop();busy='ana';$('#ovBig').textContent='…';$('#ovSub').textContent='Tempo zoeken…';await tick();analyzeFree(r)})}
 function analyzeFree(r){const{x,sr,f0}=r,cut=x.length-Math.round(.3*sr);
- const ons=junk(detect(x,sr,S.sens/100).filter(o=>o.i>.08*sr&&o.i<cut));
+ let ons=junk(detect(x,sr,S.sens/100).filter(o=>o.i>.08*sr&&o.i<cut));
  if(ons.length<3){status('Te weinig slagen gehoord. Dichterbij, of gevoeligheid omhoog.',1);return}
- const tf=tempoFit(ons.map(o=>o.i/sr),ons.map(o=>Math.sqrt(o.lvl)),S.bpm);
- const lv=ons.map(o=>o.lvl).sort((a,b)=>a-b),p90=lv[Math.floor(.9*(lv.length-1))],first=ons.find(o=>o.lvl>=.25*p90)||ons[0];
- const org=tf.a+tf.p*Math.round((first.i/sr-tf.a)/tf.p),bar=16*tf.p,last=ons[ons.length-1].i/sr;
- const n=clamp(Math.ceil((last-org)/bar-.1),1,8),bars=[8,4,2,1].find(v=>v<=n);
- S.bpm=clamp(Math.round(tf.bpm),40,240);S.bars=bars;save();ui();
- analyzeTake(r,{ls:(f0+org*sr)/sr,b:4*tf.p,L:bars*4,free:true,ons,bpm:tf.bpm,fit:+tf.fit.toFixed(3)})}
-function analyze(r,{ls,b,L,free,ons:given}){
+ const tt=o=>o.i/sr,tf=tempoFit(ons.map(tt),ons.map(o=>Math.sqrt(o.lvl)),S.bpm),P=4*tf.p;ons=tails(ons,sr,tf.p);
+ const lv=ons.map(o=>o.lvl).sort((a,b)=>a-b),p90=lv[Math.floor(.9*(lv.length-1))],first=ons.find(o=>o.lvl>=.25*p90)||ons[0],last=tt(ons[ons.length-1]);
+ const n0=Math.round(tf.nOf(tt(first))),org=tf.a+tf.p*n0+tf.q*n0*n0,gb=x=>(tf.nOf(x)-n0)/4;
+ let B=S.follow===false?[org]:trackBeats(envOf(ons.map(tt),ons.map(o=>Math.sqrt(o.lvl)),x.length/sr),P,Math.round(tt(first)*BFR),Math.round(last*BFR),gb);
+ if(B.length<2)B=[org];
+ // tellen doortrekken tot voorbij het einde, met het tempo van de laatste tellen
+ const tl=B.length>=2?(B[B.length-1]-B[Math.max(0,B.length-5)])/Math.min(4,B.length-1):P;while(B.length<70)B.push(B[B.length-1]+tl);
+ const toBeat=t=>{if(t<B[0])return(t-B[0])/(B[1]-B[0]);let k=0;while(k+2<B.length&&B[k+1]<=t)k++;return k+(t-B[k])/(B[k+1]-B[k])};
+ const n=clamp(Math.ceil(toBeat(last)/4-.025),1,8),bars=[8,4,2,1].find(v=>v<=n),L=bars*4,bpm=60*L/(B[L]-B[0]);
+ S.bpm=clamp(Math.round(bpm),40,240);S.bars=bars;save();ui();
+ analyzeTake(r,{ls:(f0+B[0]*sr)/sr,b:(B[L]-B[0])/L,L,free:true,ons,bpm,map:t=>toBeat(t-f0/sr),beats:B.slice(0,L+1).map(v=>+(v-B[0]).toFixed(4))})}
+function analyze(r,{ls,b,L,free,ons:given,map}){
  const{f0,sr}=r;let x=r.x,lat=S.latency/1000,dc=null;
  if(free)lat=0;else if(S.click!=='off'&&S.clickVol>0){x=x.slice();const t0=ls-4*b,clk=[];for(let i=0;i<4;i++)clk.push({t:t0+i*b,acc:i===0});
   if(S.click==='on')for(let k=0;k<L;k++)clk.push({t:ls+k*b,acc:k%4===0});dc=declick(x,sr,f0,clk,4);if(dc)lat=dc.lat}
  const ons=tails(given||junk(detect(x,sr,S.sens/100)),sr,b/4);
- const it=ons.map((o,k)=>({...o,rb:((f0+o.i)/sr-lat-ls)/b,next:k+1<ons.length?ons[k+1].i:x.length}));
+ const it=ons.map((o,k)=>({...o,rb:map?map((f0+o.i)/sr):((f0+o.i)/sr-lat-ls)/b,next:k+1<ons.length?ons[k+1].i:x.length}));
  const W=Math.min(.06/b,.125),ev=[];
  for(const o of it){if(o.rb<-W||o.rb>=L-W)continue;o.f=feat(x,sr,o.i,o.next);const k=classify(o.f),c=k.c;
   const s0=Math.max(0,o.i-Math.round(.002*sr)),s1=Math.min(x.length,o.i+Math.round(.4*sr),o.next),d=x.slice(s0,s1);
@@ -559,7 +586,7 @@ function analyze(r,{ls,b,L,free,ons:given}){
 let lastTake=null,takeId=0,hear='drums';const trainRaw=[null,null,null,null];
 const takeOk=()=>!!(lastTake&&P.take===lastTake.id);
 function analyzeTake(r,o){const A=analyze(r,o),{ev,dc}=A,L=o.L;
- lastTake={id:++takeId,raw:r.x,x:A.x,sr:r.sr,f0:r.f0,ls:o.ls,b:o.b,L,lat:A.lat,bpm:o.bpm||S.bpm,free:!!o.free,fit:o.fit,all:A.all,ev:ev.map(e=>({b:e.b,c:e.c,v:e.v,conf:e.conf}))};if(dc){S.latency=Math.round(dc.lat*1000);save()}
+ lastTake={id:++takeId,raw:r.x,x:A.x,sr:r.sr,f0:r.f0,ls:o.ls,b:o.b,L,lat:A.lat,bpm:o.bpm||S.bpm,free:!!o.free,beats:o.beats,all:A.all,ev:ev.map(e=>({b:e.b,c:e.c,v:e.v,conf:e.conf}))};if(dc){S.latency=Math.round(dc.lat*1000);save()}
  if(!ev.length){draw();status('Geen slagen gehoord. Dichterbij of gevoeligheid omhoog. Of tik Deel opname, dan kijk ik mee.',1);return}
  pushUndo();ev.sort((a,b)=>a.b-b.b);P={L,ev,take:lastTake.id};sel=null;save();draw();
  const lv=ev.map(e=>e.lvl).sort((a,b)=>a-b)[Math.floor(.9*(ev.length-1))];
@@ -567,7 +594,7 @@ function analyzeTake(r,o){const A=analyze(r,o),{ev,dc}=A,L=o.L;
  let warn='';if(!o.free&&A.all.length>=6){const q=A.all.filter(a=>a.rb>-.2&&a.rb<L),tf=tempoFit(q.map(a=>a.rb*o.b),q.map(a=>Math.sqrt(a.lvl)),S.bpm);
   if(tf.fit>1.5*tf.fitRef&&Math.abs(tf.bpm/S.bpm-1)>.04)warn=`Je speelde rond ${Math.round(tf.bpm)} BPM, de klik stond op ${S.bpm}. Zet Tempo op Volg mij (Instellingen).`}
  const pre=o.free?`${S.bpm} BPM, ${L/4} ${L===4?'maat':'maten'}. `:'';
- status(warn||(lv<.02?`${pre}${ev.length} slagen, maar de opname is zacht: zet de telefoon dichterbij.`:`${pre}${ev.length} slagen: ${cnt}.${M?'':' Tip: leer eerst je geluiden (tab Leren).'}`),!!warn||lv<.02);
+ status(warn||(lv<.012?`${pre}${ev.length} slagen, maar de opname is zacht: zet de telefoon dichterbij.`:`${pre}${ev.length} slagen: ${cnt}.${M?'':' Tip: leer eerst je geluiden (tab Leren).'}`),!!warn||lv<.012);
  setTimeout(play,0)}
 
 function learnOv(sub,secs){const t0=ctx.currentTime+.2,end=t0+secs;tab('jam');overlay(true);ovLoop(now=>({big:Math.max(0,Math.ceil(end-now))+'',cnt:1,sub,p:clamp((now-t0)/secs,0,1)}));return end}
@@ -702,7 +729,7 @@ const ro=new ResizeObserver(()=>{if(S.tab==='jam')draw()});ro.observe($('#gs'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop()});
 T=T.map(cleanSet);buildModel();kits();mixer();cards();tab(M?S.tab:'jam');ui();
 status(M?'Klaar. Druk op ● om op te nemen.':'Druk op ● om meteen te proberen, of leer eerst je geluiden.');
-window.BB={tails,tempoFit,analyzeFree,junk,cleanSet,wavBlob,lt:()=>lastTake,detect,feat,classify,buildModel,analyze,latFrom,declick,renderVoice,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
+window.BB={setWin:v=>WIN=v,envOf,trackBeats,tails,tempoFit,analyzeFree,junk,cleanSet,wavBlob,lt:()=>lastTake,detect,feat,classify,buildModel,analyze,latFrom,declick,renderVoice,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
 }
 </script>
 </body>

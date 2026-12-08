@@ -59,3 +59,23 @@ Opname van Gijs, iPhone, Chrome, klik aan op 100 BPM, 2 maten.
 **Hoe de kleuren bij hem klopten:** de harde slagen werden goed herkend (kick op de 1, snare op 2 en 4, boom-bap). Of de zachte tussenslagen hihats waren, is zonder zijn eigen beschrijving niet vast te stellen.
 
 **Test Volg mij** (36 nagemaakte opnames: 3 grooves, 72/89/104/128 BPM, 1/2/4 maten): tempo en aantal maten 36 van de 36 goed. Ongeveer 97% van de slagen gevonden en 99% juist herkend. De oude 16 scenario's scoren gelijk aan v4.
+
+## 5. Tweede praktijktest (v6)
+
+Opname in Volg mij, 4 maten, ongeveer 10 seconden.
+
+| # | Bevinding | Oplossing |
+|---|---|---|
+| Q1 | Het tempo schoof tijdens de opname (start rond 97, later 92 BPM) en per tel ±30 ms. Eén recht raster over 4 maten zat daardoor tot 100 ms naast je slagen | Tempo met een term voor langzaam schuiven, plus per tel bijstellen (dynamisch programmeren, Ellis 2007), begrensd tot dicht bij het raster. Elke slag krijgt zijn plek binnen zijn eigen tel |
+| Q2 | Snelle roffels van 4 slagen met ~97 ms ertussen (geen zestienden, eerder triolen) trokken de tempokeuze naar 148 BPM | Tempokeuze op de eerste 10 seconden en het laagste passende tempo. Resultaat: 93 BPM, 11 van de 14 tellen precies op je harde slagen |
+| Q3 | Melding "opname is zacht" bij normale opnames | Drempel verlaagd |
+
+**Test** (96 nagemaakte opnames: 4 grooves, 72–128 BPM, 1/2/4 maten, met en zonder schuivend tempo):
+
+| | v5 | v6 |
+|---|---|---|
+| stabiel tempo | 97% | 96% |
+| schuivend tempo (6%) | 74% | 93% |
+| nepslagen | 407 | 235 |
+
+**Nog open:** een groove die helemaal in triolen staat, krijgt een tempo van 1,5× en daardoor een verkeerde looplengte. Of de zachte roffelslagen snare of hihat zijn, is zonder beschrijving van Gijs niet vast te stellen.
