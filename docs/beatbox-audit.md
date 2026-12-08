@@ -43,3 +43,19 @@ Uitgangspunt: één hand vrij, gitaar om, telefoon op de standaard, zo min mogel
 - Exporteren als WAV of MIDI
 - Kick plus hihat tegelijk herkennen
 - Eigen beatbox-klanken bewaren na herladen
+
+## 4. Eerste praktijktest (v5)
+
+Opname van Gijs, iPhone, Chrome, klik aan op 100 BPM, 2 maten.
+
+| # | Bevinding | Oplossing |
+|---|---|---|
+| P1 | Gijs speelde zelf rond **89 BPM**, de app stond op 100. Het 16e-raster past op 89 twee keer zo goed als op 100 (0,53 tegen 0,26). De loop was daardoor te kort en de groove liep scheef: hoofdoorzaak van "lijkt totaal niet op" | Nieuwe standaard **Volg mij**: geen klik en geen aftellen. De app haalt het tempo, de 1 (eerste harde slag) en het aantal maten uit je spel. In de modus Vast verschijnt een melding als je tempo afwijkt van de klik |
+| P2 | Elke harde slag had 65–130 ms later een naslag die zo'n 20 dB zachter was: het tweede deel van hetzelfde geluid ("oem" van boem, "f" van pf). Die werd als extra kick of snare gespeeld | Naslagfilter: een slag binnen 0,8 zestiende na een slag die 15 dB harder is, telt niet |
+| P3 | Twee "slagen" waren 40–48 dB zachter dan de rest (ruis) | Alles wat 30 dB onder de harde slagen zit, valt weg |
+| P4 | Twee van de negen leervoorbeelden voor snare klonken als een kick (klankkleur 3 octaven lager) | Afwijkende leervoorbeelden worden weggelaten, ook in een bestaande leerset |
+| P5 | De melding "opname is zacht" keek naar de mediaan, inclusief zachte ghost notes | Kijkt nu naar de harde slagen |
+
+**Hoe de kleuren bij hem klopten:** de harde slagen werden goed herkend (kick op de 1, snare op 2 en 4, boom-bap). Of de zachte tussenslagen hihats waren, is zonder zijn eigen beschrijving niet vast te stellen.
+
+**Test Volg mij** (36 nagemaakte opnames: 3 grooves, 72/89/104/128 BPM, 1/2/4 maten): tempo en aantal maten 36 van de 36 goed. Ongeveer 97% van de slagen gevonden en 99% juist herkend. De oude 16 scenario's scoren gelijk aan v4.
