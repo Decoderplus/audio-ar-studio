@@ -120,3 +120,21 @@ Knop **Vetter** naast Oppoetsen. Elke tik voegt een laag toe; de derde tik zet a
 - De extra lagen volgen de schuif en de aan/uit-knop van het spoor waar ze bij horen.
 - De shaker zie je als oranje stipjes onderin het hihat-spoor.
 - Het totale volume blijft ongeveer gelijk, omdat de compressor op de master het opvangt: de beat wordt voller, niet harder.
+
+## 8. Vanzelf starten en stoppen (v9)
+
+Vraag: niet meer zelf op ● tikken om te stoppen, en de opname moet precies op de tel eindigen.
+
+- **Start:** na ● luistert de app. De opname telt vanaf je eerste slag (live slagdetectie per 256 samples).
+- **Meetellen:** elke 0,5 s haalt de app tempo en tellen uit alles wat er tot dan toe is opgenomen. Dat gebeurt met dezelfde functie als de analyse achteraf (`beatsOf`), zodat live en achteraf niet van elkaar afwijken. Het scherm toont maat.tel en het BPM.
+- **Stop:** na het aantal maten uit de Maten-knop (1/2/4/8), 0,3 s na de 1 van de volgende maat.
+  - Alleen als twee schattingen achter elkaar hetzelfde einde geven: bij twijfel liever iets te laat dan te vroeg.
+  - Handmatig stoppen met ● blijft kunnen; dan bepaalt de app zelf het aantal maten.
+- **Invallen:** de loop start op de laatste loopgrens in jouw tempo, min de gemeten vertraging. De drums vallen daardoor meteen in op de plek waar jij bent, zonder gat.
+- **Getest:**
+  - nep-microfoon 89 BPM: stopt na 2 maten, fase 1,000;
+  - echte take 2 met 4 maten: tempo eerst 145, daarna bijgesteld naar 92, en stopt goed;
+  - seeded sims ongewijzigd.
+- **Zwakke plek:** begin je met triolen-rollen, dan leest de app in de eerste 7 s 3:2 te snel (take 2: 145 in plaats van 93). Bij 2 maten stopt hij dan te vroeg.
+  - Een poging om dit op te lossen via de harde slagen brak de syncopen-tests (tresillo lijkt op 2/3 tempo) en is teruggedraaid.
+  - Advies: begin de eerste maat simpel (kick-snare), of zet Maten op 4.
