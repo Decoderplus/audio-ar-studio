@@ -105,3 +105,18 @@ Knop **Oppoetsen** naast Ongedaan/Wissen. Elke tik brengt elke slag de helft van
 Op de echte opnames schuift 2× Oppoetsen gemiddeld 9 ms (maximaal 30 ms).
 
 Ook opgelost: na Ongedaan verdween het spoor "Jouw opname".
+
+## 7. Vetter (v8)
+
+Knop **Vetter** naast Oppoetsen. Elke tik voegt een laag toe; de derde tik zet alles uit. Ongedaan werkt ook.
+
+| Tik | Laag | Niveau (offline gemeten) |
+|---|---|---|
+| 1 | Sub onder elke kick, vervormd zodat de boventonen (100–300 Hz) ook op een telefoonspeaker hoorbaar zijn | ~6 dB onder de kick (808: 10 dB, die kick is zelf al diep) |
+| 1 | Zachte clap onder elke snare, 7 ms later (breder) | ~12 dB onder de snare |
+| 1 | Parallelle compressie: een zwaar samengedrukte kopie van de hele beat, zacht eronder | geeft staarten en ruimte meer gewicht (1–5 kHz ongeveer +4 dB) |
+| 2 | Shaker op de lege zestienden (of triolen), met jouw swing; nooit binnen 0,45 rasterstap van een eigen slag, accent op de tellen | ~10 dB onder de hihat |
+
+- De extra lagen volgen de schuif en de aan/uit-knop van het spoor waar ze bij horen.
+- De shaker zie je als oranje stipjes onderin het hihat-spoor.
+- Het totale volume blijft ongeveer gelijk, omdat de compressor op de master het opvangt: de beat wordt voller, niet harder.
