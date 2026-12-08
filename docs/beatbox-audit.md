@@ -163,3 +163,16 @@ Vraag: niet meer zelf op ● tikken om te stoppen, en de opname moet precies op 
   - Op een koptelefoon blijft de schone sub en komt er wat grit bij, zoals bij moderne 808's.
 - **Resultaat:** de staart is op de telefoon ~31 dB luider (808-kit −17 dB, bibliotheek "808 lang" −20 dB ten opzichte van vol bereik).
   - Geldt voor de 808-kit-kick en voor "808 lang" uit de bibliotheek.
+
+## 11. Alles voller op telefoon (v12)
+
+- **Wat:** `phoneFx` op de hele mix, vóór de compressor. Staat standaard aan. Uitzetten kan in de Mixer met "Telefoonspeaker: voller".
+  1. **Basboventonen:** de mix onder 150 Hz wordt apart genomen (2× lowpass), ×5 versterkt en vervormd (tanh 3). Daarna gaat alleen 170–800 Hz daarvan erbij, op 0,45×.
+  2. **Body:** +3 dB bij 230 Hz (peaking, Q 0,9).
+  3. **Begrenzer** als laatste stap (−2 dB, 20:1, 1 ms), zodat de extra boventonen niet kraken.
+- **Gemeten** met een dubbel 250 Hz-hoogdoorlaatfilter als "telefoon":
+  - kicks +5 tot +17 dB, met de staart vaak +40 dB (de rock-kick was vrijwel onhoorbaar);
+  - toms +7 tot +20 dB;
+  - snares +0,5 tot +4,6 dB;
+  - hihats en claps ongewijzigd (die zitten al in het bereik van de speaker).
+- **Bewust zo gelaten:** op een koptelefoon klinkt het met deze stand iets vetter en ruwer. Daarom is er de schakelaar.
