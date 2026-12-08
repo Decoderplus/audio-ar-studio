@@ -138,3 +138,18 @@ Vraag: niet meer zelf op ● tikken om te stoppen, en de opname moet precies op 
 - **Zwakke plek:** begin je met triolen-rollen, dan leest de app in de eerste 7 s 3:2 te snel (take 2: 145 in plaats van 93). Bij 2 maten stopt hij dan te vroeg.
   - Een poging om dit op te lossen via de harde slagen brak de syncopen-tests (tresillo lijkt op 2/3 tempo) en is teruggedraaid.
   - Advies: begin de eerste maat simpel (kick-snare), of zet Maten op 4.
+
+## 9. Klankbibliotheek (v10)
+
+- **Waar:** blok "Klanken per geluid" in Jam, onder Drumkit. Per geluid een rij keuzes:
+  - de kit-klank;
+  - 4 tot 6 eigen klanken;
+  - "Jezelf": de klank uit je eigen opname.
+- **Kick:** Punch, Boom bap, 808 lang, Knock.
+- **Snare:** Crack, Clap, Snap, Boom bap, Brush.
+- **Hihat:** Zacht, Shaker, Tik, Lo-fi, Tamboerijn, Half open.
+- **Hoe het werkt:**
+  - Tikken op een klank kiest hem.
+  - Staat de loop stil, dan hoor je de klank twee keer: hard en zacht. Loopt de loop, dan hoor je de nieuwe klank meteen in de groove.
+- **Niveaus:** gelijkgetrokken met de kit-klanken. Daarvoor is de energie offline gemeten en is het verschil voor de helft gecorrigeerd. Pieken blijven onder ±1,1, zodat korte klanken niet vervormen.
+- **Vetter en de shaker-laag:** volgen de soort klank via `vcat`, dus een bibliotheek-hihat telt nog steeds als hihat.
