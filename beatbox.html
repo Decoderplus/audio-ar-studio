@@ -77,6 +77,7 @@ input[type=range]{accent-color:var(--acc)}
 .tools{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .tools.sm button{min-height:34px;font-size:13px;background:var(--p2)}
 #loopInfo{margin-left:auto}
+#polish{border-color:var(--acc);color:var(--acc)}
 #sel{display:none;margin-top:8px;background:var(--p2);border:1px solid var(--edge);border-left:3px solid var(--acc);border-radius:6px;padding:8px 10px}#sel.show{display:block}
 #selInfo{font-size:13px;color:var(--mut)}
 #sel .tools button{min-height:36px;font-size:13px}
@@ -153,7 +154,7 @@ details li{color:var(--mut);font-size:13px;margin:3px 0}
    <div class="ov" id="ov"><div class="big" id="ovBig"></div><div class="ovsub" id="ovSub"></div><div class="bar"><b id="ovProg"></b></div><div class="bar lv" title="Microfoonniveau"><b id="ovMeter"></b></div></div>
   </div>
   <div id="sel"><div id="selInfo"></div><div class="tools" id="selBtns"></div></div>
-  <div class="tools sm"><button id="undo">↶ Ongedaan</button><button id="clear">Wissen</button><span class="lbl" id="loopInfo"></span></div>
+  <div class="tools sm"><button id="undo">↶ Ongedaan</button><button id="clear">Wissen</button><button id="polish">Oppoetsen</button><span class="lbl" id="loopInfo"></span></div>
   <div class="tools sm" id="takeTools" hidden><span class="lbl">Hoor</span><div class="seg" id="hearSeg"></div><button id="share">Deel opname</button></div>
   <div class="devs">
    <div class="dev"><h3>Drumkit</h3><div class="in"><div class="kits" id="kits"></div></div></div>
@@ -461,7 +462,7 @@ function wavBlob(x,sr){const n=x.length,ab=new ArrayBuffer(44+n*2),d=new DataVie
  w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,sr*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
  for(let i=0;i<n;i++)d.setInt16(44+i*2,Math.round(clamp(x[i],-1,1)*32767),true);return new Blob([ab],{type:'audio/wav'})}
 async function shareTake(){if(!lastTake){status('Neem eerst iets op.',1);return}const T2=lastTake,dt=new Date(),p2=n=>String(n).padStart(2,'0'),stamp=`${dt.getFullYear()}${p2(dt.getMonth()+1)}${p2(dt.getDate())}-${p2(dt.getHours())}${p2(dt.getMinutes())}`;
- const info={app:'beatbox-drums',versie:6,tempoModus:T2.free?'volg':'vast',tellen:T2.beats,datum:dt.toString(),toestel:navigator.userAgent,sr:T2.sr,bpm:T2.bpm,maten:T2.L/4,loopStartSample:Math.round(T2.ls*T2.sr-T2.f0),beatSamples:T2.b*T2.sr,vertragingGebruikt:T2.lat,instellingen:{click:S.click,clickVol:S.clickVol,sens:S.sens,latency:S.latency,kit:S.kit,classes:S.classes},gevonden:T2.ev,onsets:T2.all,geleerd:T};
+ const info={app:'beatbox-drums',versie:7,tempoModus:T2.free?'volg':'vast',tellen:T2.beats,datum:dt.toString(),toestel:navigator.userAgent,sr:T2.sr,bpm:T2.bpm,maten:T2.L/4,loopStartSample:Math.round(T2.ls*T2.sr-T2.f0),beatSamples:T2.b*T2.sr,vertragingGebruikt:T2.lat,instellingen:{click:S.click,clickVol:S.clickVol,sens:S.sens,latency:S.latency,kit:S.kit,classes:S.classes},gevonden:T2.ev,onsets:T2.all,geleerd:T};
  const files=[new File([wavBlob(T2.raw,T2.sr)],`beatbox-${stamp}-opname.wav`,{type:'audio/wav'}),new File([JSON.stringify(info)],`beatbox-${stamp}-info.json`,{type:'application/json'})];
  trainRaw.forEach((r,c)=>{if(r)files.push(new File([wavBlob(r.x,r.sr)],`beatbox-${stamp}-leren-${c+1}.wav`,{type:'audio/wav'}))});
  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'Beatbox-opname'});status('Gedeeld.');return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -585,7 +586,7 @@ function analyze(r,{ls,b,L,free,ons:given,map}){
  return{ev,dc,x,lat,all:it.map(o=>({rb:o.rb,lvl:o.lvl}))}}
 let lastTake=null,takeId=0,hear='drums';const trainRaw=[null,null,null,null];
 const takeOk=()=>!!(lastTake&&P.take===lastTake.id);
-function analyzeTake(r,o){const A=analyze(r,o),{ev,dc}=A,L=o.L;
+function analyzeTake(r,o){polishN=0;polishMem={};const A=analyze(r,o),{ev,dc}=A,L=o.L;
  lastTake={id:++takeId,raw:r.x,x:A.x,sr:r.sr,f0:r.f0,ls:o.ls,b:o.b,L,lat:A.lat,bpm:o.bpm||S.bpm,free:!!o.free,beats:o.beats,all:A.all,ev:ev.map(e=>({b:e.b,c:e.c,v:e.v,conf:e.conf}))};if(dc){S.latency=Math.round(dc.lat*1000);save()}
  if(!ev.length){draw();status('Geen slagen gehoord. Dichterbij of gevoeligheid omhoog. Of tik Deel opname, dan kijk ik mee.',1);return}
  pushUndo();ev.sort((a,b)=>a.b-b.b);P={L,ev,take:lastTake.id};sel=null;save();draw();
@@ -650,7 +651,37 @@ function draw(){const cv=$('#grid'),gs=$('#gs'),ln=lanes(),L=P.L,W=Math.max(gs.c
  heads();$('#empty').style.display=P.ev.length?'none':'flex';$('#takeTools').hidden=!lastTake;$('#takeTools .lbl').style.display=$('#hearSeg').style.display=takeOk()?'':'none';
  $('#loopInfo').textContent=P.ev.length?`Loop ${P.L/4} ${P.L===4?'maat':'maten'} · ${P.ev.length} noten`:'';
  selUI()}
-function pushUndo(){undoS.push({L:P.L,ev:P.ev.map(e=>({...e}))});if(undoS.length>40)undoS.shift()}
+/* ---------- oppoetsen ----------
+ Elke tik: elke slag gaat de helft van de weg naar "raster + jouw eigen gevoel". Nooit in één keer kaal op het raster.
+ - raster per tel: zestienden, of triolen als de slagen in die tel daar duidelijk beter op passen
+ - een syncoop blijft een syncoop: een slag gaat naar het DICHTSTBIJZIJNDE zestiende, nooit naar de tel
+ - twijfelgevallen (ver van elk rasterpunt, bv. een triool in een zestienden-tel) blijven staan
+ - jouw gevoel blijft: speel je een slag in elke maat consequent iets laat (laid back) of met swing, dan blijft die afwijking staan
+ - herhalingen worden gelijk getrokken: dezelfde slag in maat 1 en maat 2 komt op dezelfde plek, met een vergelijkbare hardheid */
+let polishN=0,polishMem={};
+function polish(ev,L,str=.5,mem={}){if(!ev.length)return ev;const q16=.25,q6=1/6;
+ // 1. raster kiezen per tel-in-de-maat, over alle maten samen (swing is geen triool: dat moet in elke maat hetzelfde uitvallen)
+ const BPB=Math.min(4,L),jOf=b=>((Math.floor(b+1e-9)%BPB)+BPB)%BPB,tri=mem.tri||(mem.tri={});
+ for(let j=0;j<BPB;j++){if(j in tri)continue;const ns=ev.filter(e=>jOf(e.b)===j).map(e=>e.b-Math.floor(e.b+1e-9)).filter(f=>Math.min(f,Math.abs(f-.5),1-f)>.06);
+  // stemmen: welke slagen (niet op de tel of de "en") passen duidelijk beter op triolen dan op zestienden?
+  const dd=(f,g)=>Math.abs(f/g-Math.round(f/g))*g,v=ns.filter(f=>dd(f,q6)<.5*dd(f,q16)).length;tri[j]=ns.length>=2&&v>=.6*ns.length}
+ // 2. doel per slag
+ const it=ev.map(e=>{const k=jOf(e.b),g=tri[k]?q6:q16,tg=Math.round(e.b/g)*g,d=Math.abs(e.b-tg)/g;return{e,tg,g,off:e.b-tg,w:d<.2?1:d<.32?.4:0}});
+ // 3. gevoel per plek in de maat (zelfde geluid, zelfde plek, andere maat) en per geluid
+ const key=o=>o.e.c+':'+Math.round(((o.tg%4)+4)%4*12),grp={};it.forEach(o=>(grp[key(o)]=grp[key(o)]||[]).push(o));
+ const med=a=>{const z=[...a].sort((x,y)=>x-y);return z.length?z[z.length>>1]:0};
+ const feelC={};[0,1,2,3].forEach(c=>{const a=it.filter(o=>o.e.c===c&&o.g===q16).map(o=>o.off);feelC[c]=a.length>=3?clamp(med(a),-.06,.06):0});
+ // gevoel = vaste afwijking van dat geluid (bv. snare altijd laid back) + wat die plek in elke maat extra doet.
+ // Met weinig herhalingen telt dat laatste maar half mee: toevallige slordigheid is geen gevoel.
+ const out=it.map(o=>{const G=grp[key(o)],base=o.g===q16?feelC[o.e.c]:0,gm=G.reduce((a,x)=>a+x.off,0)/G.length,feel=clamp(base+(gm-base)*(G.length-1)/(G.length+1),-.08,.08);
+  const goal=o.tg+feel,vG=G.length>=2?G.reduce((a,x)=>a+x.e.v,0)/G.length:o.e.v;
+  return{...o.e,b:((o.e.b+str*o.w*(goal-o.e.b))%L+L)%L,v:clamp(o.e.v+.3*str*(vG-o.e.v),.15,1)}});
+ // 4. dubbele slagen samenvoegen (zelfde geluid binnen 1/32 tel)
+ out.sort((a,b)=>a.b-b.b);const res=[];for(const e of out){const d=res.find(r=>r.c===e.c&&Math.min(Math.abs(r.b-e.b),L-Math.abs(r.b-e.b))<1/32);if(d){if(e.v>d.v)Object.assign(d,{v:e.v})}else res.push(e)}
+ return res}
+function doPolish(){if(!P.ev.length){status('Nog geen loop om op te poetsen.',1);return}pushUndo();P.ev=polish(P.ev,P.L,.5,polishMem);polishN++;save();draw();
+ status(polishN===1?'Opgepoetst: strakker, je syncopen en gevoel blijven staan. Nog een tik = strakker. Ongedaan = terug.':`Opgepoetst (${polishN}×). Ongedaan = een stap terug.`)}
+function pushUndo(){undoS.push({L:P.L,ev:P.ev.map(e=>({...e})),take:P.take});if(undoS.length>40)undoS.shift()}
 let down=null;
 $('#grid').addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
 $('#grid').addEventListener('pointercancel',()=>{down=null});
@@ -685,7 +716,7 @@ function ui(){
  $('#str').value=S.strength;$('#strV').textContent=S.strength+'%';$('#velT').checked=S.vel;
  $('#vol').value=S.vol;$('#volV').textContent=S.vol;mixUpd();
  $('#lat').value=S.latency;$('#latV').textContent=S.latency;$('#cvol').value=S.clickVol;$('#cvolV').textContent=S.clickVol;$('#sens').value=S.sens;$('#sensV').textContent=S.sens;
- document.querySelectorAll('[data-train],#test,#cal,#clear,#undo,#tap').forEach(b=>b.disabled=!!busy&&!(busy==='train'&&b.dataset.train)&&!(busy==='test'&&b.id==='test')&&!(busy==='cal'&&b.id==='cal'));
+ $('#polish').disabled=!!busy||!P.ev.length;document.querySelectorAll('[data-train],#test,#cal,#clear,#undo,#tap').forEach(b=>b.disabled=!!busy&&!(busy==='train'&&b.dataset.train)&&!(busy==='test'&&b.id==='test')&&!(busy==='cal'&&b.id==='cal'));
  $('#test').textContent=busy==='test'?'Stop test':'Test: 4 seconden vrij beatboxen';$('#cal').textContent=busy==='cal'?'Stop':'Meet vertraging';
  document.querySelectorAll('[data-train]').forEach(b=>b.textContent=busy==='train'?'Stop':'Leer');
  $('#firstRun').hidden=!!M}
@@ -715,7 +746,7 @@ let taps=[];$('#tap').onclick=()=>{const n=performance.now();taps=taps.filter(t=
 $('#metro').onclick=()=>{S.playClick=!S.playClick;save();ui()};
 $('#undo').onclick=()=>{const u=undoS.pop();if(!u){status('Niets om ongedaan te maken.');return}P=u;sel=null;save();draw();status('Ongedaan gemaakt.')};
 $('#clear').onclick=()=>{if(!P.ev.length)return;pushUndo();stop();P={L:P.L,ev:[]};sel=null;save();draw();status('Loop gewist. Ongedaan kan nog.')};
-$('#test').onclick=testRun;$('#cal').onclick=calibrate;
+$('#polish').onclick=doPolish;$('#test').onclick=testRun;$('#cal').onclick=calibrate;
 const rng=(id,key,f)=>$(id).addEventListener('input',e=>{S[key]=+e.target.value;save();ui();f&&f()});
 rng('#str','strength',draw);rng('#vol','vol');rng('#lat','latency');rng('#cvol','clickVol');rng('#sens','sens');
 $('#velT').onchange=e=>{S.vel=e.target.checked;save();draw()};
@@ -729,7 +760,7 @@ const ro=new ResizeObserver(()=>{if(S.tab==='jam')draw()});ro.observe($('#gs'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop()});
 T=T.map(cleanSet);buildModel();kits();mixer();cards();tab(M?S.tab:'jam');ui();
 status(M?'Klaar. Druk op ● om op te nemen.':'Druk op ● om meteen te proberen, of leer eerst je geluiden.');
-window.BB={setWin:v=>WIN=v,envOf,trackBeats,tails,tempoFit,analyzeFree,junk,cleanSet,wavBlob,lt:()=>lastTake,detect,feat,classify,buildModel,analyze,latFrom,declick,renderVoice,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
+window.BB={polish,P:()=>P,setWin:v=>WIN=v,envOf,trackBeats,tails,tempoFit,analyzeFree,junk,cleanSet,wavBlob,lt:()=>lastTake,detect,feat,classify,buildModel,analyze,latFrom,declick,renderVoice,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
 }
 </script>
 </body>

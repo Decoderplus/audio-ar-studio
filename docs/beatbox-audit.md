@@ -79,3 +79,29 @@ Opname in Volg mij, 4 maten, ongeveer 10 seconden.
 | nepslagen | 407 | 235 |
 
 **Nog open:** een groove die helemaal in triolen staat, krijgt een tempo van 1,5× en daardoor een verkeerde looplengte. Of de zachte roffelslagen snare of hihat zijn, is zonder beschrijving van Gijs niet vast te stellen.
+
+## 6. Oppoetsen (v7)
+
+Knop **Oppoetsen** naast Ongedaan/Wissen. Elke tik brengt elke slag de helft van de weg naar "raster + jouw eigen gevoel". Ongedaan zet hem een stap terug.
+
+- **Syncopen blijven staan:** een slag gaat naar het dichtstbijzijnde zestiende, nooit naar de tel.
+- **Gevoel blijft staan:**
+  - een geluid dat je consequent laat of vroeg speelt (laid back) houdt die afwijking;
+  - swing op een plek die in elke maat terugkomt ook.
+  - Bij weinig herhalingen telt een afwijking maar half mee, want toevallige slordigheid is geen gevoel.
+- **Triolen:** het raster wordt gekozen per tel-in-de-maat, over alle maten samen, door per slag te stemmen. Swing wordt zo niet voor een triool aangezien.
+- **Twijfelgevallen:** een slag ver van elk rasterpunt blijft staan.
+- **Herhalingen:** dezelfde slag in maat 1 en 2 komt dichter bij elkaar te liggen, ook in hardheid.
+
+**Test** (tijdsafwijking ten opzichte van wat bedoeld was, inclusief gevoel; 3× tikken; tussen haakjes slagen die in een ander vak belanden):
+
+| groove | voor | na 3× Oppoetsen | ter vergelijking: 100% op 1/16 |
+|---|---|---|---|
+| syncopen + swing + laid-back snare, ±20 ms slordig | 11 ms | 8 ms (0) | 22 ms, gevoel weg |
+| idem, ±47 ms slordig | 19 ms | 14 ms (0) | 24 ms, gevoel weg |
+| triolen, ±20 ms | 11 ms | 3 ms (0) | 39 ms (10) |
+| triolen, ±47 ms | 22 ms | 29 ms (1) | 49 ms (13) |
+
+Op de echte opnames schuift 2× Oppoetsen gemiddeld 9 ms (maximaal 30 ms).
+
+Ook opgelost: na Ongedaan verdween het spoor "Jouw opname".
