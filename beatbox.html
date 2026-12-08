@@ -59,6 +59,7 @@ input[type=range]{accent-color:var(--acc)}
 .th .act{width:28px;height:28px;min-height:0;padding:0;font:700 12px/1 system-ui;background:var(--act);color:#1b1500;border:0;border-radius:4px}
 .th .act.off{background:#3a3a3d;color:#8a8a8f}
 .th .nm{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--c)}
+.th.wv{height:46px;grid-template-columns:1fr;color:var(--mut);font-size:12px}
 .th .nm small{display:block;font-weight:400;color:var(--mut);font-size:11px}
 .mtr{height:42px;background:#000;border-radius:3px;position:relative;overflow:hidden}
 .mtr b{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#ffcf26,#4fd16a 45%)}
@@ -153,6 +154,7 @@ details li{color:var(--mut);font-size:13px;margin:3px 0}
   </div>
   <div id="sel"><div id="selInfo"></div><div class="tools" id="selBtns"></div></div>
   <div class="tools sm"><button id="undo">↶ Ongedaan</button><button id="clear">Wissen</button><span class="lbl" id="loopInfo"></span></div>
+  <div class="tools sm" id="takeTools" hidden><span class="lbl">Hoor</span><div class="seg" id="hearSeg"></div><button id="share">Deel opname</button></div>
   <div class="devs">
    <div class="dev"><h3>Drumkit</h3><div class="in"><div class="kits" id="kits"></div></div></div>
    <div class="dev"><h3>Groove</h3><div class="in">
@@ -243,14 +245,16 @@ function detect(x,sr,sens01){
   let h=0,hp=0;for(let k=1;k<K;k++){const p2=re[k]*re[k]+im[k]*im[k],m=Math.log1p(100*Math.sqrt(p2));cur[k]=m;const d=m-prev[k];if(d>0){fl+=d;if(k>=kh)h+=d}if(k>=kh)hp+=p2}
   odf[f]=f?fl:0;hf[f]=f?h:0;he[f]=hp;en[f]=Math.sqrt(e/N);const t=prev;prev=cur;cur=t}
  if(!nF)return[];
+ // normaliseren op het 99,5e percentiel i.p.v. het maximum: één plop op de microfoon mag de rest niet wegdrukken
+ const pct=a=>{const q=Array.from(a).sort((m,n)=>m-n);return q[Math.min(q.length-1,Math.floor(q.length*.995))]};
  let mx=0;for(let f=0;f<nF;f++)if(odf[f]>mx)mx=odf[f];
  // apart signaal voor alleen het hoog (> 2,5 kHz): een zachte "t" verdrinkt niet onder een lage "boem"
- let hm=0;for(const v of hf)if(v>hm)hm=v;const hiN=new Float32Array(nF);for(let f=0;f<nF;f++)hiN[f]=hm>0?hf[f]/hm*.9:0;
+ let hm=0;for(const v of hf)if(v>hm)hm=v;const hiN=new Float32Array(nF);for(let f=0;f<nF;f++)hiN[f]=hm>0?Math.min(1.5,hf[f]/hm)*.9:0;
  // en: plotselinge volumestijging (vangt bv. een kick vlak na een kick)
- for(let f=0;f<nF;f++){const fl=Math.max(mx>0?odf[f]/mx:0,hiN[f]);let mn=1e9;for(let j=Math.max(0,f-3);j<f;j++)if(en[j]<mn)mn=en[j];const rs=f>2?Math.max(0,Math.log((en[f]+1e-4)/(mn+1e-4)))/2.3:0;odf[f]=Math.max(fl,rs)}
+ for(let f=0;f<nF;f++){const fl=Math.max(mx>0?Math.min(1.5,odf[f]/mx):0,hiN[f]);let mn=1e9;for(let j=Math.max(0,f-3);j<f;j++)if(en[j]<mn)mn=en[j];const rs=f>2?Math.max(0,Math.log((en[f]+1e-4)/(mn+1e-4)))/2.3:0;odf[f]=Math.max(fl,rs)}
  mx=1;
  const so=Array.from(en).sort((a,b)=>a-b),noise=Math.max(so[Math.floor(nF*.1)],1e-5);
- const s=sens01,delta=lerp(.14,.035,s)*mx,gate=Math.max(noise*Math.pow(10,lerp(22,9,s)/20),lerp(.03,.004,s)),rise=lerp(2.4,1.35,s);
+ const s=sens01,delta=lerp(.14,.035,s)*mx,gate=Math.max(noise*Math.pow(10,lerp(22,9,s)/20),lerp(.006,.001,s)),rise=lerp(2.4,1.35,s);
  const fm=sr/H/1000,r=ms=>Math.max(1,Math.round(ms*fm));
  const preMax=r(20),postMax=r(10),preAvg=r(80),postAvg=r(10),wait=r(45),aft=r(25),bef0=r(22),bef1=r(3);
  const out=[];let last=-1e9;
@@ -318,7 +322,10 @@ function declick(x,sr,f0,clk,ci){
  for(const a of [0,1]){const L=raw[a];if(!L.length)continue;const ref=L[0].sg;const al=L.map((q,k)=>k?seg(align(ref,q.p,24)):q.sg).filter(Boolean);
   const t=new Float32Array(nP);for(let k=0;k<nP;k++){const vs=al.map(q=>q[k]).sort((m,n)=>m-n);t[k]=vs[vs.length>>1]}tpl[a]=t}
  if(!tpl[0])tpl[0]=tpl[1];if(!tpl[1])tpl[1]=tpl[0];
- let n=0;for(const c of clk.slice(ci)){const t=tpl[+c.acc],p=align(t,pos(c)+bl-pre,8);if(p<0||p+nP>x.length)continue;for(let k=0;k<nP;k++)x[p+k]-=t[k];n++}
+ let n=0;for(const c of clk.slice(ci)){const t=tpl[+c.acc],p=align(t,pos(c)+bl-pre,8);if(p<0||p+nP>x.length)continue;
+  let e0=0,e1=0,tt=0,xt=0;for(let k=0;k<nP;k++){const v=x[p+k];e0+=v*v;tt+=t[k]*t[k];xt+=v*t[k]}
+  const g=clamp(xt/(tt||1),0,1.5);for(let k=0;k<nP;k++){const r=x[p+k]-g*t[k];e1+=r*r}
+  if(e1<e0*.85){for(let k=0;k<nP;k++)x[p+k]-=g*t[k];n++}}
  return{lat:bl/sr,n,score:best}}
 
 /* ---------- classificatie: k-NN met per-dimensie schaal op spreiding binnen klassen ---------- */
@@ -436,9 +443,25 @@ const bd=()=>60/S.bpm;
 const gridOf=k=>(GRIDS.find(g=>g[0]===k)||GRIDS[1])[2];
 function qpos(ev){const g=gridOf(S.grid),s=S.strength/100;if(!s)return ev.b;const q=Math.round(ev.b/g)*g;const p=ev.b+s*(q-ev.b);return((p%P.L)+P.L)%P.L}
 function sched(){const to=ctx.currentTime+.15;if(to<=lastTo)return;const b0=(lastTo-Ls)/bd(),b1=(to-Ls)/bd(),L=P.L;
- for(let c=Math.floor(b0/L);c<=Math.floor(b1/L);c++){for(const ev of P.ev){const bb=c*L+qpos(ev);if(bb>=b0&&bb<b1)trig(ev,Ls+bb*bd())}
+ const tk=hear!=='drums'&&takeOk();
+ for(let c=Math.floor(b0/L);c<=Math.floor(b1/L);c++){if(hear!=='take')for(const ev of P.ev){const bb=c*L+qpos(ev);if(bb>=b0&&bb<b1)trig(ev,Ls+bb*bd())}
+  if(tk){const bb=c*L;if(bb>=b0&&bb<b1)playTake(Ls+bb*bd())}
   if(S.playClick)for(let k=0;k<L;k++){const bb=c*L+k;if(bb>=b0&&bb<b1)click(Ls+bb*bd(),k%4===0,S.clickVol/100*.6)}}
  lastTo=to}
+// je eigen opname in de loop, gelijk met de drums (zelfde startpunt en vertraging als de analyse)
+function takeSeg(){const T2=lastTake,pre=Math.round(.06*T2.sr),s0=Math.round(T2.ls*T2.sr-T2.f0+T2.lat*T2.sr),n=Math.round(T2.L*T2.b*T2.sr);return{s0,pre,n}}
+function playTake(at){const T2=lastTake;if(!T2.ab){const{s0,pre,n}=takeSeg(),ab=ctx.createBuffer(1,n+pre,T2.sr),d=ab.getChannelData(0);for(let i=0;i<n+pre;i++){const k=s0-pre+i;d[i]=k>=0&&k<T2.x.length?T2.x[k]:0}T2.ab=ab}
+ const rate=S.bpm/T2.bpm,src2=ctx.createBufferSource(),g=gn();src2.buffer=T2.ab;src2.playbackRate.value=rate;g.gain.value=1.6;chain(src2,g,master);
+ const st=at-.06/rate,now=ctx.currentTime;if(st>=now)src2.start(st);else src2.start(now,(now-st)*rate)}
+function wavBlob(x,sr){const n=x.length,ab=new ArrayBuffer(44+n*2),d=new DataView(ab),w=(o,t)=>{for(let i=0;i<t.length;i++)d.setUint8(o+i,t.charCodeAt(i))};
+ w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,sr*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++)d.setInt16(44+i*2,Math.round(clamp(x[i],-1,1)*32767),true);return new Blob([ab],{type:'audio/wav'})}
+async function shareTake(){if(!lastTake){status('Neem eerst iets op.',1);return}const T2=lastTake,dt=new Date(),p2=n=>String(n).padStart(2,'0'),stamp=`${dt.getFullYear()}${p2(dt.getMonth()+1)}${p2(dt.getDate())}-${p2(dt.getHours())}${p2(dt.getMinutes())}`;
+ const info={app:'beatbox-drums',versie:4,datum:dt.toString(),toestel:navigator.userAgent,sr:T2.sr,bpm:T2.bpm,maten:T2.L/4,loopStartSample:Math.round(T2.ls*T2.sr-T2.f0),beatSamples:T2.b*T2.sr,vertragingGebruikt:T2.lat,instellingen:{click:S.click,clickVol:S.clickVol,sens:S.sens,latency:S.latency,kit:S.kit,classes:S.classes},gevonden:T2.ev,onsets:T2.all,geleerd:T};
+ const files=[new File([wavBlob(T2.raw,T2.sr)],`beatbox-${stamp}-opname.wav`,{type:'audio/wav'}),new File([JSON.stringify(info)],`beatbox-${stamp}-info.json`,{type:'application/json'})];
+ trainRaw.forEach((r,c)=>{if(r)files.push(new File([wavBlob(r.x,r.sr)],`beatbox-${stamp}-leren-${c+1}.wav`,{type:'audio/wav'}))});
+ try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'Beatbox-opname'});status('Gedeeld.');return}}catch(e){if(e&&e.name==='AbortError')return}
+ for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()}status(`${files.length} bestanden gedownload.`)}
 async function wakeOn(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}}
 function play(){initAudio();if(!P.ev.length){status('Nog geen loop. Neem eerst iets op.',1);return}
  if(playing)return;playing=true;Ls=ctx.currentTime+.12;lastTo=Ls;timer=setInterval(sched,25);sched();wakeOn();$('#ph').style.display='block';ui();anim()}
@@ -490,19 +513,23 @@ function analyze(r,{ls,b,L}){
   let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));const fd=Math.min(d.length,Math.round(.008*sr));for(let i=0;i<fd;i++)d[d.length-1-i]*=i/fd;if(pk>0)for(let i=0;i<d.length;i++)d[i]*=.9/pk;
   ev.push({b:((o.rb%L)+L)%L,c,v:1,lvl:o.lvl,conf:k.conf,sl:{d,sr}})}
  [0,1,2,3].forEach(c=>{const e=ev.filter(q=>q.c===c);if(!e.length)return;let ref=0;for(const q of e)ref=Math.max(ref,q.lvl);e.forEach(q=>q.v=clamp(1+20*Math.log10(q.lvl/ref)/24,.15,1))});
- return{ev,dc}}
-function analyzeTake(r,o){const{ev,dc}=analyze(r,o),L=o.L;if(dc){S.latency=Math.round(dc.lat*1000);save()}
- if(!ev.length){status('Geen slagen gehoord. Dichter bij de microfoon, of gevoeligheid omhoog.',1);return}
- pushUndo();ev.sort((a,b)=>a.b-b.b);P={L,ev};sel=null;save();draw();
+ return{ev,dc,x,lat,all:it.map(o=>({rb:o.rb,lvl:o.lvl}))}}
+let lastTake=null,takeId=0,hear='drums';const trainRaw=[null,null,null,null];
+const takeOk=()=>!!(lastTake&&P.take===lastTake.id);
+function analyzeTake(r,o){const A=analyze(r,o),{ev,dc}=A,L=o.L;
+ lastTake={id:++takeId,raw:r.x,x:A.x,sr:r.sr,f0:r.f0,ls:o.ls,b:o.b,L,lat:A.lat,bpm:S.bpm,all:A.all,ev:ev.map(e=>({b:e.b,c:e.c,v:e.v,conf:e.conf}))};if(dc){S.latency=Math.round(dc.lat*1000);save()}
+ if(!ev.length){draw();status('Geen slagen gehoord. Dichterbij of gevoeligheid omhoog. Of tik Deel opname, dan kijk ik mee.',1);return}
+ pushUndo();ev.sort((a,b)=>a.b-b.b);P={L,ev,take:lastTake.id};sel=null;save();draw();
+ const lv=ev.map(e=>e.lvl).sort((a,b)=>a-b)[ev.length>>1];
  const cnt=[0,1,2,3].map(c=>[c,ev.filter(e=>e.c===c).length]).filter(a=>a[1]).map(a=>a[1]+'× '+S.classes[a[0]].name).join(', ');
- status(`${ev.length} slagen: ${cnt}.${M?'':' Tip: leer eerst je geluiden (tab Leren).'} Tik een noot om hem te wijzigen.`);
+ status(lv<.02?`${ev.length} slagen, maar de opname is zacht: zet de telefoon dichterbij.`:`${ev.length} slagen: ${cnt}.${M?'':' Tip: leer eerst je geluiden (tab Leren).'} Vergelijk met Hoor: Opname.`,lv<.02);
  setTimeout(play,0)}
 
 function learnOv(sub,secs){const t0=ctx.currentTime+.2,end=t0+secs;tab('jam');overlay(true);ovLoop(now=>({big:Math.max(0,Math.ceil(end-now))+'',cnt:1,sub,p:clamp((now-t0)/secs,0,1)}));return end}
 function trainClass(c){session('train',async()=>{const end=learnOv(`Nu ${S.classes[c].name}: 6 tot 10 keer, met kleine pauzes`,4);
  await waitCtx(end,()=>abort);const r=recStop();tab('learn');if(abort||!r){status('Afgebroken.');return}
  const ons=detect(r.x,r.sr,S.sens/100);if(!ons.length){status('Niets gehoord. Dichterbij of harder, en probeer opnieuw.',1);return}
- const fs=ons.map((o,k)=>feat(r.x,r.sr,o.i,k+1<ons.length?ons[k+1].i:r.x.length));T[c]=T[c].concat(fs).slice(-24);buildModel();save();cards();
+ trainRaw[c]={x:r.x,sr:r.sr};const fs=ons.map((o,k)=>feat(r.x,r.sr,o.i,k+1<ons.length?ons[k+1].i:r.x.length));T[c]=T[c].concat(fs).slice(-24);buildModel();save();cards();
  status(`${ons.length}× ${S.classes[c].name} geleerd.`+(ons.length>14?' Veel: zat er ruis of adem tussen? Dan Wis en opnieuw.':''))})}
 function testRun(){session('test',async()=>{const end=learnOv('Beatbox vrij, wissel je geluiden af',4);
  await waitCtx(end,()=>abort);const r=recStop();tab('learn');if(abort||!r)return;
@@ -523,8 +550,9 @@ function calibrate(){session('cal',async()=>{const t0=ctx.currentTime+.5,n=8,gap
 /* ---------- sporen tekenen ---------- */
 const LH=60,RH=22;
 function lanes(){return[0,1,2,3].filter(i=>S.classes[i].on||P.ev.some(e=>e.c===i))}
-function heads(){$('#heads').innerHTML='<div class="rh">Maat</div>'+lanes().map((c,i)=>`<div class="th" style="--c:${COL[c]}"><button class="act${S.mix[c].m?' off':''}" data-act="${c}" aria-label="${esc(S.classes[c].name)} aan/uit">${c+1}</button><div class="nm">${esc(S.classes[c].name)}<small>${esc((VOICES.find(v=>v[0]===S.classes[c].voice)||['',''])[1])}</small></div><div class="mtr"><b data-c="${c}"></b></div></div>`).join('')}
-function draw(){const cv=$('#grid'),gs=$('#gs'),ln=lanes(),L=P.L,W=Math.max(gs.clientWidth||300,L*4*18),H=RH+ln.length*LH,dpr=Math.min(2,window.devicePixelRatio||1);
+const WH=46;
+function heads(){$('#heads').innerHTML='<div class="rh">Maat</div>'+lanes().map((c,i)=>`<div class="th" style="--c:${COL[c]}"><button class="act${S.mix[c].m?' off':''}" data-act="${c}" aria-label="${esc(S.classes[c].name)} aan/uit">${c+1}</button><div class="nm">${esc(S.classes[c].name)}<small>${esc((VOICES.find(v=>v[0]===S.classes[c].voice)||['',''])[1])}</small></div><div class="mtr"><b data-c="${c}"></b></div></div>`).join('')+(takeOk()?'<div class="th wv">Jouw opname</div>':'')}
+function draw(){const cv=$('#grid'),gs=$('#gs'),ln=lanes(),L=P.L,W=Math.max(gs.clientWidth||300,L*4*18),H=RH+ln.length*LH+(takeOk()?WH:0),dpr=Math.min(2,window.devicePixelRatio||1);
  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
  g.fillStyle='#111112';g.fillRect(0,0,W,H);
  for(let k=0;k<L;k+=4){if((k/4)%2){g.fillStyle='#151517';g.fillRect(k/L*W,RH,4/L*W,H-RH)}}
@@ -542,7 +570,12 @@ function draw(){const cv=$('#grid'),gs=$('#gs'),ln=lanes(),L=P.L,W=Math.max(gs.c
   g.fillStyle=COL[ev.c];g.globalAlpha*=(.35+.65*v);g.fillRect(x+1,y+10,nw-2,LH-20);g.globalAlpha=1;
   g.fillStyle='rgba(255,255,255,.85)';g.fillRect(x+1,y+LH-11-(LH-22)*v,nw-2,2);
   if(ev===sel){g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(x-1,y+8,nw+2,LH-16)}}
- heads();$('#empty').style.display=P.ev.length?'none':'flex';
+ if(takeOk()){const T2=lastTake,{s0,n}=takeSeg(),y0=RH+ln.length*LH,mid=y0+WH/2;let pk=1e-6;for(let i=0;i<n;i+=7){const v=Math.abs(T2.x[s0+i]||0);if(v>pk)pk=v}
+  g.fillStyle='#0d0d0e';g.fillRect(0,y0,W,WH);g.fillStyle='#5d5d63';const sc=(WH/2-3)/pk;
+  for(let px=0;px<W;px++){const a=s0+Math.floor(px/W*n),bb=s0+Math.floor((px+1)/W*n);let lo=0,hi=0;for(let i=a;i<bb;i+=2){const v=T2.x[i]||0;if(v<lo)lo=v;if(v>hi)hi=v}g.fillRect(px,mid-hi*sc,1,Math.max(1,(hi-lo)*sc))}
+  for(const o of T2.all){if(o.rb<0||o.rb>=L)continue;g.fillStyle='rgba(255,255,255,.55)';g.fillRect(o.rb/L*W,y0,1,6)}
+  for(const e of T2.ev){g.fillStyle=COL[e.c];g.fillRect(e.b/L*W-1,y0+WH-6,3,6)}}
+ heads();$('#empty').style.display=P.ev.length?'none':'flex';$('#takeTools').hidden=!lastTake;$('#takeTools .lbl').style.display=$('#hearSeg').style.display=takeOk()?'':'none';
  $('#loopInfo').textContent=P.ev.length?`Loop ${P.L/4} ${P.L===4?'maat':'maten'} · ${P.ev.length} noten`:'';
  selUI()}
 function pushUndo(){undoS.push({L:P.L,ev:P.ev.map(e=>({...e}))});if(undoS.length>40)undoS.shift()}
@@ -615,12 +648,14 @@ rng('#str','strength',draw);rng('#vol','vol');rng('#lat','latency');rng('#cvol',
 $('#velT').onchange=e=>{S.vel=e.target.checked;save();draw()};
 seg($('#barsSeg'),[[1,'1'],[2,'2'],[4,'4'],[8,'8']],S.bars,v=>{S.bars=+v;save();ui()});
 seg($('#gridSeg'),GRIDS,S.grid,v=>{S.grid=v;save();ui();draw()});
+seg($('#hearSeg'),[['drums','Drums'],['take','Opname'],['both','Samen']],hear,v=>{hear=v;document.querySelectorAll('#hearSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===hear))});
+$('#share').onclick=shareTake;
 seg($('#clickSeg'),[['on','Aan'],['countin','Alleen aftellen'],['off','Uit']],S.click,v=>{S.click=v;save();ui()});
 const ro=new ResizeObserver(()=>{if(S.tab==='jam')draw()});ro.observe($('#gs'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop()});
 buildModel();kits();mixer();cards();tab(M?S.tab:'jam');ui();
 status(M?'Klaar. Druk op ● om op te nemen.':'Druk op ● om meteen te proberen, of leer eerst je geluiden.');
-window.BB={detect,feat,classify,buildModel,analyze,latFrom,declick,renderVoice,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
+window.BB={wavBlob,lt:()=>lastTake,detect,feat,classify,buildModel,analyze,latFrom,declick,renderVoice,setS:o=>Object.assign(S,o),T:()=>T,setT:t=>{T=t;buildModel()},S:()=>S};
 }
 </script>
 </body>
